@@ -1,0 +1,51 @@
+#!/bin/zsh -f
+# Makes Bangla readable and editable in macOS Terminal.app. Needs no administrator rights and changes no system file.
+#   1. installs the font "Bangla Terminal" for your user
+#   2. makes a private copy of zsh that agrees with Terminal.app about the width of Bangla letters
+#   3. adds a few marked lines to ~/.zshenv so that new Terminal windows continue in that copy
+#   4. adds a Terminal profile "<your profile> Bangla" that uses the font, and makes it the default
+# Your current profile and /bin/zsh are left as they are. Undo everything with: mac/uninstall
+emulate -R zsh; setopt err_exit pipe_fail no_unset
+src=${0:A:h}; root=${src:h}; home=$HOME/.local/share/bangla-terminal; font=$HOME/Library/Fonts/BanglaTerminal-Light.ttf
+say() { print -r -- "• $*" }; fail() { print -ru2 -- "✗ $*"; exit 1 }
+[[ $(uname) == Darwin ]] || fail "this part is for macOS"
+[[ -r $root/font/BanglaTerminal-Light.ttf ]] || fail "font/BanglaTerminal-Light.ttf is missing"
+mkdir -p $home ${font:h}
+
+[[ -e $home/terminal-settings-before.plist ]] || { defaults export com.apple.Terminal $home/terminal-settings-before.plist; say "saved a copy of your Terminal settings in $home" }
+cmp -s $root/font/BanglaTerminal-Light.ttf $font || { cp $root/font/BanglaTerminal-Light.ttf $font.new; mv -f $font.new $font }; say "font installed"
+for f in bangla-shell patch-zsh make-profile.js; do cp $src/$f $home/$f.new; chmod 755 $home/$f.new; mv -f $home/$f.new $home/$f; done
+if out=$($home/patch-zsh /bin/zsh $home/zsh 2>&1); then
+  say "private copy of zsh ready"
+  zsh_env=$HOME/.zshenv; "$src/hook" remove $zsh_env; "$src/hook" add $zsh_env; say "new Terminal windows will use it (a few marked lines in ~/.zshenv)"
+else say "this version of zsh is not supported yet (${out##*$'\n'}); the font still works, but the prompt cursor can drift"; fi
+
+ask() { osascript -e "tell application \"Terminal\" to $1" }
+before=$(defaults read com.apple.Terminal 'Default Window Settings' 2>/dev/null || print Basic)
+if [[ $before == *' Bangla' && -r $home/previous-profile ]]; then before=$(<$home/previous-profile); fi
+name="$before Bangla"; print -r -- $before > $home/previous-profile
+exists() { [[ $(ask "exists settings set \"$name\"") == true ]] }
+if exists; then say "profile \"$name\" is already there"
+else
+  file="$home/$name.terminal"; $home/make-profile.js $name $file $before >/dev/null
+  open -a Terminal $file
+  for i in {1..50}; do exists && break; sleep 0.2; done; exists || fail "Terminal did not import the profile; open \"$file\" by hand"
+  say "profile \"$name\" added"
+fi
+ask "set default settings to settings set \"$name\""; ask "set startup settings to settings set \"$name\""
+say "\"$name\" is now used for new windows"
+osascript - "$before" "$name" <<'SCRIPT' >/dev/null && say "windows that were already open now use the font too"
+on run {oldName, newName}
+  tell application "Terminal"
+    repeat with w in windows
+      try
+        repeat with t in tabs of w
+          if name of current settings of t is oldName then set current settings of t to settings set newName
+        end repeat
+      end try
+    end repeat
+  end tell
+end run
+SCRIPT
+print; print -r -- "Open a new Terminal window for the full fix. In windows that were already open the letters look right, but the"
+print -r -- "cursor at the prompt can still drift, because their shell was started before the fix."

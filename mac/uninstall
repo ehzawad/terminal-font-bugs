@@ -1,0 +1,26 @@
+#!/bin/zsh -f
+# Puts everything back the way it was before mac/install.
+emulate -R zsh; setopt no_unset
+home=$HOME/.local/share/bangla-terminal; font=$HOME/Library/Fonts/BanglaTerminal-Light.ttf
+[[ -r $home/previous-profile ]] || { print -u2 "nothing to undo"; exit 1 }
+before=$(<$home/previous-profile); name="$before Bangla"
+osascript - "$before" "$name" <<'SCRIPT'
+on run {oldName, newName}
+  tell application "Terminal"
+    set old to settings set oldName
+    if name of default settings is newName then set default settings to old
+    if name of startup settings is newName then set startup settings to old
+    repeat with w in windows
+      try
+        repeat with t in tabs of w
+          if name of current settings of t is newName then set current settings of t to old
+        end repeat
+      end try
+    end repeat
+    if exists settings set newName then delete settings set newName
+  end tell
+end run
+SCRIPT
+"${0:A:h}/hook" remove $HOME/.zshenv
+rm -f $font $home/zsh $home/bangla-shell $home/patch-zsh $home/make-profile.js "$home/$name.terminal" $home/previous-profile
+print -r -- "Removed. Terminal uses \"$before\" again. The copy of your old settings is still in $home/terminal-settings-before.plist"

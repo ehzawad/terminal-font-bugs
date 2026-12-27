@@ -1,0 +1,31 @@
+#!/usr/bin/perl
+# patch-zsh SOURCE DEST
+# Write a private copy of Apple's zsh whose built-in width tables agree with Terminal.app about Bangla.
+# Terminal.app gives a spacing vowel sign (ে া ি ী ো ...) and the joiners U+200C/U+200D one cell each; zsh's own
+# table says zero, so its cursor drifts left of the text. Nothing else in the file changes, and SOURCE is only read.
+use strict; use warnings;
+my ($src,$dst)=@ARGV; die "usage: patch-zsh SOURCE DEST\n" unless defined $dst;
+open(my $in,'<:raw',$src) or die "cannot read $src: $!\n"; local $/; my $d=<$in>; close $in; my $size=length $d;
+my $pair=sub { join '', map { pack('Q<Q<',@$_) } @_ };
+# [what the table says now] => [what it should say]; same number of entries, still sorted
+my @edits=(
+ [ 'vowel signs',
+   [[0x981,0x983],[0x9bc,0x9bc],[0x9be,0x9c4],[0x9c7,0x9c8],[0x9cb,0x9cd],[0x9d7,0x9d7],[0x9e2,0x9e3]],
+   [[0x981,0x981],[0x9bc,0x9bc],[0x9c1,0x9c4],[0x9cd,0x9cd],[0x9cd,0x9cd],[0x9cd,0x9cd],[0x9e2,0x9e3]] ],
+ [ 'joiners',
+   [[0x200b,0x200f],[0x2028,0x2029],[0x202a,0x202e]],
+   [[0x200b,0x200b],[0x200e,0x200f],[0x2028,0x202e]] ],
+);
+my $slices=0;
+for my $e (@edits){
+  my ($what,$old,$new)=@$e; my ($o,$n)=($pair->(@$old),$pair->(@$new)); die "internal error\n" unless length $o==length $n;
+  my $count=0; my $at=0; while(($at=index($d,$o,$at))>=0){ substr($d,$at,length $o)=$n; $at+=length $o; $count++ }
+  die "this build of zsh is not one I know ($what table not found); leaving it alone\n" unless $count;
+  $slices||=$count; die "the tables differ between architectures; leaving it alone\n" if $count!=$slices;
+}
+die "size changed\n" unless length $d==$size;
+my $tmp="$dst.new.$$"; open(my $out,'>:raw',$tmp) or die "cannot write $tmp: $!\n"; print $out $d; close $out or die "cannot write $tmp: $!\n"; chmod 0755,$tmp;
+END { unlink $tmp if defined $tmp && -e $tmp }
+system('/usr/bin/codesign','--force','--sign','-',$tmp)==0 or die "codesign failed\n" if -x '/usr/bin/codesign';
+my @st=stat $src; utime $st[9],$st[9],$tmp;                  # same date as the original: a later mismatch means macOS was updated
+rename $tmp,$dst or die "cannot install $dst: $!\n"; print "patched $slices architecture slices\n";

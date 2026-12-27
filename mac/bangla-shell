@@ -1,0 +1,18 @@
+#!/bin/zsh -f
+# Called from ~/.zshenv when a new Terminal.app window opens.
+# Hands over to a private copy of zsh whose idea of Bangla letter widths agrees with Terminal.app, so the cursor stays
+# where the text is. If anything about that copy is not right, hands over to your normal shell instead: it never blocks you.
+emulate -R zsh
+here=${0:A:h}; private=$here/zsh; normal=${SHELL:-/bin/zsh}
+agrees() { [[ $(LC_ALL=en_US.UTF-8 "$private" -fc 'zmodload zsh/zle && x=$(printf "\xe0\xa6\xbe") && print ${(m)#x}') == 1 ]] }
+usable() {
+  [[ ${normal:t} == zsh ]] || return 1                       # you use another shell: leave it alone
+  [[ -x $private && ! $private -nt /bin/zsh && ! $private -ot /bin/zsh ]] && agrees && return
+  "$here/patch-zsh" /bin/zsh "$private" && agrees            # first run, or macOS was updated: make a fresh copy
+}
+if usable 2>/dev/null >&2; then
+  # vowel signs are part of a word, so that word-wise movement and deletion do not stop in the middle of one
+  print -v WORDCHARS -- '*?_-.[]~=/&;!#$%^(){}<>\u0982\u0983\u09be\u09bf\u09c0\u09c7\u09c8\u09cb\u09cc\u09d7\u200c\u200d' 2>/dev/null && export WORDCHARS
+  exec -a -zsh "$private"
+fi
+exec -a "-${normal:t}" "$normal"
