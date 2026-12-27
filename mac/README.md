@@ -20,4 +20,4 @@ Shell > New Command and run `/bin/zsh -f`, then `mac/uninstall`.
 * The joiner spelling of র‍্য (as in র‍্যাব) shows a code such as `<200d>` while you edit it in vim or at the prompt. Printed output is fine.
 * A syllable at the right edge of the window can be split across two lines.
 * Bold Bangla is drawn in the regular weight.
-* Programs with their own idea of widths still misplace the cursor: Neovim, bash, nano, the Python prompt, and apps like Claude Code.
+* Programs that count Bangla differently still misplace the cursor. Measured: Neovim 0.13 and bash. Use vim and zsh.
