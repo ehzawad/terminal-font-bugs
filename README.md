@@ -76,6 +76,10 @@ Keep the folder `terminal-font-bugs`. In this folder, type:
 
 ## What was wrong
 
+[`docs/page/index.html`](https://github.com/ehzawad/terminal-font-bugs/blob/main/docs/page/index.html) shows the problem, the cause and
+both fixes step by step, with words that you can switch between before and after. GitHub displays only the source of such a page, so
+clone branch `main` and open the file in a browser. Here is the short version.
+
 A terminal is a grid. Every character gets a fixed number of columns, and programs rely on that to know where the cursor is.
 Bangla does not work that way: `কে` is stored as ক + ে but drawn with ে first, `স্ত্রী` is six characters drawn as one shape,
 and letters have very different widths. Apps with free layout (Safari, Notes, an Apple Watch) ask the font how wide each shape is
@@ -100,7 +104,7 @@ and put the next one right behind it. A terminal cannot, so two things break:
 
 | branch | what it holds |
 |---|---|
-| `main` | the font, its generator, tests |
+| `main` | the font, its generator, tests, and the page that explains it all (`docs/page`) |
 | `macos` | installer for macOS Terminal.app: `mac/install`, undo with `mac/uninstall` |
 | `ubuntu` | installer for Ubuntu's terminals and Neovim: `ubuntu/install`, undo with `ubuntu/uninstall` |
 
