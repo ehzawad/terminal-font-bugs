@@ -30,6 +30,10 @@ and put the next one right behind it. A terminal cannot, so two things break:
 |---|---|
 | `main` | the font, its generator, tests |
 | `macos` | installer for macOS Terminal.app: `mac/install`, undo with `mac/uninstall` |
+| `ubuntu` | installer for Ubuntu's terminals and Neovim: `ubuntu/install`, undo with `ubuntu/uninstall` |
+
+This page is about the Mac. Ubuntu's terminals have the same grid, but their source code is open, so there the terminal itself draws
+whole words; `ubuntu/README.md` on that branch tells the rest.
 
 ## What a font cannot change
 
@@ -58,7 +62,7 @@ and put the next one right behind it. A terminal cannot, so two things break:
 * The font knows a fixed list of about 900 joint letters: all those in 120,000 words of macOS's own word list, and more. One that is
   missing is drawn with a visible hasanta.
 
-The font is made for macOS Terminal.app. Other terminals place letters by other rules.
+This font, `BanglaTerminal-Light.ttf`, is made for macOS Terminal.app. Other terminals place letters by other rules.
 
 ## Rebuilding the font
 
@@ -67,6 +71,7 @@ The font is made for macOS Terminal.app. Other terminals place letters by other 
 thousandths of its size (SF Mono: 618). The options `--widest`, `--gapmax` and `--inner` set how far letters may be widened and
 how much room goes between them. `font/need.py` measures how far letters have to move in a list of words; the tables in `build.py`
 that limit this come from it. `--after` and `--front` say how much unused room may stay behind a word and how much may go in front.
+`--vte` makes the font for the changed terminal library on branch `ubuntu`, which places the words itself.
 
 ## Tests
 
@@ -86,7 +91,7 @@ that limit this come from it. `--after` and `--front` say how much unused room m
   picture on this page.
 * `tests/words.swift` reads Bangla text from the language files that come with macOS, as test text.
 * On branch `macos`: `tests/edit_fuzz.py zsh|vim ROUNDS SEED PROGRAM` applies random edits and checks that the screen shows what the
-  program program holds, `tests/hook_test.py` checks which windows get the private zsh, and `tests/install_test.py` installs and uninstalls on
+  program holds, `tests/hook_test.py` checks which windows get the private zsh, and `tests/install_test.py` installs and uninstalls on
   imaginary Macs in a throw-away folder.
 
 The font is under the SIL Open Font License (`font/OFL.txt`).

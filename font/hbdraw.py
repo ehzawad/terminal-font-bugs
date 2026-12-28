@@ -1,6 +1,6 @@
 """Minimal ctypes binding: shape text with HarfBuzz at a variable-font location and return quadratic outlines."""
-import ctypes as C
-hb=C.CDLL('/opt/homebrew/lib/libharfbuzz.dylib')
+import ctypes as C,os
+MAC='/opt/homebrew/lib/libharfbuzz.dylib'; hb=C.CDLL(MAC if os.path.exists(MAC) else 'libharfbuzz.so.0')
 P=C.c_void_p; U=C.c_uint; F=C.c_float
 def sig(n,r,*a):
     f=getattr(hb,n); f.restype=r; f.argtypes=list(a); return f
