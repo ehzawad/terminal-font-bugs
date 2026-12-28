@@ -2,9 +2,9 @@
 """Build a Bangla font that spaces whole words evenly inside a terminal's fixed grid.
 
 A terminal gives every Bangla character that takes room one column, whatever its real width. This font carries its own small
-layout engine (Apple 'morx' state machines): it adds up a word's natural width and its columns, picks one letter width for the
-whole word, shares what is left equally between the letters, and still hands every column back to the character that owns it, so
-that the cursor, highlights and underlines stay where the terminal expects them."""
+layout engine (Apple 'morx' state machines): it adds up a word's natural width and its columns, picks one letter width and one
+gap for the whole word, puts the room that is left in front of it, and still hands every column back to the character that owns
+it, so that the cursor, highlights and underlines stay where the terminal expects them."""
 import os,math,time,argparse,unicodedata,multiprocessing,bisect
 from functools import lru_cache
 from itertools import chain
@@ -394,12 +394,14 @@ for kind in GD:
 BLEN=[TIGHT*STEP+WIDER-4,GM*STEP+WIDER-4,560]; BARS=[add(0,[rect(-b,14,HT-A.head,HT)]) for b in BLEN]      # lines: for the gaps of narrow letters; for the two widest kinds, where even the short line on the right of খ, গ, ণ, শ is 165 long and hides what is not needed; for a letter that cannot get far enough to the left. The first two hold behind a syllable of one column, whatever the size of the text; behind others see run_on
 def over(k,d): return round(BLEN[k>=TOPLEV-1]-DEC[d][0]*STEP,3)      # how far the line of a single letter runs beyond the gap in front of it
 UART={(u,k):add(0,('part',s[0],k,s[1])) for u,(c,s) in SGL.items() for k in range(len(LEV))}; FINAL={}; RARE='ঐঔঊঢ' if A.vte else 'ঐঔঊঢঋঈঝঙঞঃঘঠ'
-REACH=[(-8,10),(-10,12),(-14,20),(-22,32),(-30,34),(-42,48),(-60,62),(-102,84)] if A.vte else [(-8,8),(-14,22),(-20,30),(-28,36),(-32,36),(-42,48),(-60,58),(-92,86)]      # how far a letter can stand from its own column at each width, in steps: need.py measures it
+REACH=[(-8,10),(-10,12),(-14,20),(-22,32),(-30,34),(-42,48),(-60,62),(-102,84)] if A.vte else [(-8,8),(-14,22),(-20,30),(-36,36),(-38,36),(-42,48),(-60,58),(-112,86)]      # how far a letter can stand from its own column at each width, in steps: need.py measures it
 FINE=[((-8,10),(-8,10)),((-10,12),(-10,12)),((-14,18),(-12,16)),((-20,28),(-18,22)),((-28,32),(-24,28)),((-38,42),(-32,36)),((-54,56),(-42,46)),((-72,74),(-50,56))] if A.vte else [((-8,8),(-8,8)),((-13,16),(-10,13)),((-16,26),(-14,20)),((-24,28),(-20,24)),((-30,32),(-24,28)),((-36,42),(-30,36)),((-42,46),(-32,38)),((-48,62),(-36,52))]      # and the part of it with a glyph for every step; further out there is one for every second step. The second pair is for a headline that starts afresh: behind ও, এ, ং, ঞ্চ or at the start of a word
 OMIN,OMAX=min(lo for lo,_ in REACH),max(hi for _,hi in REACH)
 def offsets(c,b,k):
     """places (steps from its own column) that letter c can take at width level k, with (b) or without a line on its left"""
-    lo,hi=REACH[k]; near=(-24,26) if c in RARE else FINE[k][not b and touch(*SGL[cm[ord(c)]][1])[0]]; return [o for o in range(lo,hi+1) if near[0]<=o<=near[1] or o%2==0]
+    (lo,hi),fresh=REACH[k],not b and touch(*SGL[cm[ord(c)]][1])[0]; near=(-24,26) if c in RARE else FINE[k][fresh]
+    if fresh and not A.vte: lo=max(lo,-92)
+    return [o for o in range(lo,hi+1) if near[0]<=o<=near[1] or o%2==0]
 OPT={(c,b,k):offsets(c,b,k) for c in SINGLE for b in(False,True) for k in range(len(LEV))}
 def stand(c,k,o,b):
     """where letter c really stands when it should stand at o: there or at the next place on its left (the word then goes on from there, so only this one gap shrinks, by a step). A letter that cannot get so far to the left stands to the right of it"""
@@ -466,7 +468,7 @@ def m_sum_level(tmax=24,wmax=504):
     grp['quiet']=QUIET; grp['E']=[*BACK.values()]; grp.update({'room':OFFER} if OFFER else {'plain':PLAIN}); cl,num=classmap(grp); subs=[{**{x:EK[k] for x in BACK.values()},**{u:UK[u,k] for u in SGL}} for k in range(len(LEV))]+[{x:ROOM[1]} for x in OFFER]
     T,W=tmax+1,wmax+1; sid=lambda t,w:2+min(w,wmax)*T+t; rows=[]
     def row(t,w,start=False):
-        me=0 if start else sid(t,w); end=NONE if start or not t else pick_level(t,w); r={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE)}
+        me=0 if start else sid(t,w); end=NONE if start or not(t or A.vte) else pick_level(t,w); r={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE)}
         if not OFFER: r[num['plain']]=(sid(0,HANG//2),0,end,NONE)      # right behind a digit there is no space to reach into: the word counts as so much wider
         if OFFER: r[num['room']]=(me,0,NONE,NONE) if start or LEV[pick_level(t,w)]>.95 else (sid(t,max(w-3,0)),0,NONE,len(LEV))
         for key,c in num.items():
@@ -491,7 +493,7 @@ def m_sum_gap(nmax=48,lo=-130,hi=230):                       # room in steps
     taken=ROOM[1:]; grp['quiet']=sorted({F,*BLANK,*OFFER,*MK.values(),*STRAY}-{*taken}); grp.update({'room':taken} if taken else {}); grp['slot']=[GAP0['first+'],GAP0['first']]; grp['inner']=[GAP0['in+'],GAP0['in']]; grp['E']=[*BACK.values(),*EK]; grp.update({} if A.vte else {'plain':PLAIN}); cl,num=classmap(grp)
     subs=[{**{x:ED[d] for x in(*BACK.values(),*EK)},**{x:UID(u,k,d) for (u,k),x in UK.items()}} for d in range(DMARK)]; R=hi-lo+1; sid=lambda r,n:2+n*R+min(max(r,lo),hi)-lo
     def row(r,n,start=False):
-        me=0 if start else sid(r,n); end=NONE if start or not n else decide(r,n); q={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE),**({num['room']:(sid(r+6,n),0,NONE,NONE)} if taken else {}),num['slot']:(sid(r,min(n+2,nmax)),0,NONE,NONE),num['inner']:(sid(r,min(n+A.inner,nmax)),0,NONE,NONE)}
+        me=0 if start else sid(r,n); end=NONE if start or not(n or A.vte) else decide(r,n); q={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE),**({num['room']:(sid(r+6,n),0,NONE,NONE)} if taken else {}),num['slot']:(sid(r,min(n+2,nmax)),0,NONE,NONE),num['inner']:(sid(r,min(n+A.inner,nmax)),0,NONE,NONE)}
         if not A.vte: q[num['plain']]=(sid(-HANG,0),0,end,NONE)
         for key,c in num.items():
             if key[0]=='D': q[c]=(sid(r-key[1],n),0,NONE,NONE)
@@ -635,4 +637,4 @@ if A.map:
             if (i,k) in FK: M[FK[i,k]]=['letter',FIRST[l[0]],k,steps(l,k),[],*touch(l,deep)]
     for i,(m,k,dy) in mk.items(): M[i]=['mark',m,k]
     for (u,k,o,b),x in FINAL.items(): c,(l,ms)=SGL[u]; M[x]=['single',l[0],k,steps(l,k),[m for m,_,_ in(ms[k] if ms else ())],o,BLEN[b-1]*UPEM/1000/UNIT if b else 0,*touch(l,ms)]
-    json.dump(dict(cell=CELL,step=1000*UNIT/UPEM,glyphs=M,levels=[(q,*l,*bar(l[0],l[2])) for q,l in zip(LEV,LV)],first=FIRST,aa=AA,hasanta=HAS,e=[*E_FORMS,*JOIN['ে']],names=len(G),gapmax=GM,ncap=NCAP,front=A.front),open(A.map,'w'))
+    json.dump(dict(cell=CELL,step=1000*UNIT/UPEM,glyphs=M,levels=[(q,*l,*bar(l[0],l[2])) for q,l in zip(LEV,LV)],first=FIRST,aa=AA,hasanta=HAS,e=[*E_FORMS,*JOIN['ে']],names=len(G),gapmax=GM,ncap=NCAP,front=A.front,hang=HANG),open(A.map,'w'))

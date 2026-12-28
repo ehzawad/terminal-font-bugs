@@ -5,7 +5,7 @@
   boxes    each colour run adds up to exactly its own columns (Terminal paints highlights and underlines from that sum)
   own widths  the font's own widths put everything in the same place as Terminal's columns do
   letters  the letters drawn are the ones Noto Sans Bengali itself draws for the whole word, in the same order
-  spacing  one letter width and one gap per word; nothing sticks out of the word's columns
+  spacing  one letter width and one gap per word; nothing sticks out of the word's columns, but for the 1/3 column that a tight word may take from the space in front of it
   headline no break in the top line between two letters that both carry it
   room     what a word does not use of its columns stands in front of it, so that a comma stands close behind; right behind a digit it stands at the end instead (৪র্থ). Equal gaps cannot share out every last step (1/24 column): up to 3/4 step per column stays behind
 With --points the columns are as wide as Terminal makes them at these text sizes. It rounds them to whole points (cellSizeForProfile:, frinta at 0x1000678c0), so at 17 points a column is 4.7 % wider than the font's own, at 12 points 5.6 % narrower.
@@ -141,7 +141,8 @@ class Checker:
             if s.noto and not any(at<=x<to for x in lone): s.compare(raw,w,L)
             elif s.noto: s.apart.setdefault(w,0)
             a,z=col[at]*C,col[to]*C; s.worst['sticks out left']=max(s.worst['sticks out left'],a-L[0][0]); s.worst['sticks out right']=max(s.worst['sticks out right'],L[-1][0]+L[-1][1]-z)
-            if L[0][0]<a-3 or L[-1][0]+L[-1][1]>z+.13*C: s.bad('bounds' if L[0][0]<a-3 or L[-1][0]+L[-1][1]-z+(col[to]-L[-1][9])*wider>.13*C else ROUNDED,raw,'%s covers %.2f..%.2f of columns 0..%d'%(w,(L[0][0]-a)/C,(L[-1][0]+L[-1][1]-a)/C,(z-a)/C))
+            out=a-3-(0 if m.start()>0 and re.match(PLAIN,text[m.start()-1]) else s.meta.get('hang',0)*ST)      # a word with little room may reach into the space in front of it, but not into a digit
+            if L[0][0]<out or L[-1][0]+L[-1][1]>z+.13*C: s.bad('bounds' if L[0][0]<out or L[-1][0]+L[-1][1]-z+(col[to]-L[-1][9])*wider>.13*C else ROUNDED,raw,'%s covers %.2f..%.2f of columns 0..%d'%(w,(L[0][0]-a)/C,(L[-1][0]+L[-1][1]-a)/C,(z-a)/C))
             if col[to]-col[at]<=LONGEST and s.cell==s.made and unicodedata.category(w[0])=='Lo' and w[0]!=ZWJ:
                 before,after=(L[0][0]-a)/ST,(z-L[-1][0]-L[-1][1])/ST; joined=m.start()>0 and re.match(PLAIN,text[m.start()-1])
                 s.worst['steps behind a word']=max(s.worst['steps behind a word'],0 if joined or before>s.meta['front']-4 else after)
