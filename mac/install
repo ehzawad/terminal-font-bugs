@@ -5,18 +5,21 @@
 #   3. adds a few marked lines to ~/.zshenv so that new Terminal windows continue in that copy
 #   4. adds one file to ~/.vim/pack that lets vim mark selected text without hiding parts of letters
 #   5. adds a Terminal profile "<your profile> Bangla" that uses the font, and makes it the default
+# After pulling a newer version run it again: windows that are open change to the new font too, and nothing has to be quit.
 # Your current profile and /bin/zsh are left as they are. Undo everything with: mac/uninstall
 emulate -R zsh; setopt err_exit pipe_fail no_unset
-src=${0:A:h}; root=${src:h}; home=$HOME/.local/share/bangla-terminal; font=$HOME/Library/Fonts/BanglaTerminal-Light.ttf
-vim=$HOME/.vim/pack/bangla-terminal/start/bangla-terminal/plugin/bangla.vim
+src=${0:A:h}; root=${src:h}; home=$HOME/.local/share/bangla-terminal; fonts=$HOME/Library/Fonts; new=$root/font/BanglaTerminal-Light.ttf
+vim=$HOME/.vim/pack/bangla-terminal/start/bangla-terminal/plugin/bangla.vim; copy=bangla-terminal-new; old=bangla-terminal-old; helper=$home/make-profile.js
 say() { print -r -- "• $*" }; fail() { print -ru2 -- "✗ $*"; exit 1 }
 [[ $(uname) == Darwin ]] || fail "this part is for macOS"
-[[ -r $root/font/BanglaTerminal-Light.ttf ]] || fail "font/BanglaTerminal-Light.ttf is missing"
-mkdir -p $home ${font:h}
+[[ -r $new ]] || fail "font/BanglaTerminal-Light.ttf is missing"
+mkdir -p $home $fonts
 
 [[ -e $home/terminal-settings-before.plist ]] || { defaults export com.apple.Terminal $home/terminal-settings-before.plist; say "saved a copy of your Terminal settings in $home" }
-update=; cmp -s $root/font/BanglaTerminal-Light.ttf $font || { [[ ! -e $font ]] || update=1; cp $root/font/BanglaTerminal-Light.ttf $font.new; mv -f $font.new $font }; say "font installed"
 for f in bangla-shell patch-zsh make-profile.js; do cp $src/$f $home/$f.new; chmod 755 $home/$f.new; mv -f $home/$f.new $home/$f; done
+# A program that runs never looks again for a font whose name it knows. So every version of the font has a name of its own, and a file of that name
+font=$($helper name-of $new) || fail "font/BanglaTerminal-Light.ttf cannot be read"
+cmp -s $new $fonts/$font.ttf || { cp $new $fonts/$font.ttf.new; mv -f $fonts/$font.ttf.new $fonts/$font.ttf }; say "font installed"
 if out=$($home/patch-zsh /bin/zsh $home/zsh 2>&1 && $home/zsh -fc true 2>&1); then      # (macOS checks a new program when it first starts: half a second that your first window need not wait for)
   say "private copy of zsh ready"
   if "$src/hook" remove $HOME/.zshenv && "$src/hook" add $HOME/.zshenv; then say "new Terminal windows will use it (a few marked lines in ~/.zshenv)"; fi
@@ -24,10 +27,66 @@ else say "this version of zsh is not supported yet (${out##*$'\n'}); the font st
 
 mkdir -p ${vim:h}; cp $src/bangla.vim $vim; say "vim marks selected text by its background only"
 
-ask() { osascript -e 'on run {theName}' -e "tell application \"Terminal\" to $1" -e 'end run' -- $2 }      # names travel as arguments, so quotes in them do no harm
-exists() { [[ $(ask 'exists settings set theName' $1) == true ]] }
+ask() { osascript -e 'on run {theName}' -e "tell application \"Terminal\" to $1" -e 'end run' -- "$2" }      # names travel as arguments, so quotes in them do no harm
+exists() { local answer; answer=$(ask 'exists settings set theName' $1) || fail "Terminal does not answer; try again"; [[ $answer == true ]] }
 setting() { defaults read com.apple.Terminal "$1 Window Settings" 2>/dev/null || print Basic }
 saved() { cat $home/$1 2>/dev/null }
+# take_in PROFILE NAME [close]: a copy of PROFILE with the font becomes NAME, in place of an older NAME.
+# Terminal takes in a profile only from a file, as a new one named like the file, and opens a window with it (which goes again with "close")
+take_in() {
+  local file=$home/$copy.terminal windows=() i
+  $helper wait-for $font; $helper make $1 $file $font
+  if [[ -n ${3-} ]]; then windows=(${(s:, :)"$(ask 'get id of every window' '')"}); fi
+  print -r -- $2 > $home/unfinished; open -g -a Terminal $file
+  for i in {1..50}; do exists $copy && break; sleep 0.2; done; exists $copy || fail "Terminal did not import the profile; open \"$file\" by hand"
+  $helper check $copy $font || fail "Terminal did not take over the font; your profiles are as they were, and \"$copy\" can be deleted in Terminal > Settings > Profiles"
+  settle $1 $2 $windows; rm -f $file $home/unfinished
+}
+# settle PROFILE NAME [the windows there were before]: the copy becomes NAME, and windows with PROFILE or NAME change to it. The old NAME steps aside
+# first and goes last: a window whose profile is deleted would get the default one. Every step can be repeated, so a run that was cut off can be finished
+settle() { osascript - $copy $old "$@" <<'SCRIPT' >/dev/null
+on run argv
+  set {theCopy, theOld, theSource, theName} to items 1 thru 4 of argv
+  set known to {}
+  if (count argv) > 4 then set known to items 5 thru -1 of argv
+  tell application "Terminal"
+    if exists settings set theCopy then
+      if exists settings set theName then set name of settings set theName to theOld
+      set name of settings set theCopy to theName
+    end if
+    if name of default settings is theOld then set default settings to settings set theName
+    if name of startup settings is theOld then set startup settings to settings set theName
+    repeat with i from (count windows) to 1 by -1
+      repeat with t in tabs of window i
+        try
+          set used to name of current settings of t
+          if used is theCopy and known is not {} and known does not contain (id of window i as text) then
+            close window i saving no
+            exit repeat
+          else if used is in {theCopy, theOld, theSource, theName} then
+            my change(t, settings set theName)
+          end if
+        end try
+      end repeat
+    end repeat
+    if exists settings set theOld then delete settings set theOld
+  end tell
+end run
+on change(t, theSettings) -- the text size and colours that you have given to this one window stay
+  tell application "Terminal"
+    set mine to {font size, background color, normal text color, bold text color, cursor color} of current settings of t
+    set current settings of t to theSettings
+    set s to current settings of t
+    if font size of s is not item 1 of mine then set font size of s to item 1 of mine
+    if background color of s is not item 2 of mine then set background color of s to item 2 of mine
+    if normal text color of s is not item 3 of mine then set normal text color of s to item 3 of mine
+    if bold text color of s is not item 4 of mine then set bold text color of s to item 4 of mine
+    if cursor color of s is not item 5 of mine then set cursor color of s to item 5 of mine
+  end tell
+end change
+SCRIPT
+}
+if [[ -e $home/unfinished ]]; then name=$(<$home/unfinished); if exists $copy || exists $old; then settle $name $name; fi; rm -f $home/unfinished; fi      # an earlier run was cut off in the middle
 # What mac/uninstall needs to know: your default and startup profile from before, and the profiles that were added. After an earlier run the current ones are ours, and what was there before is already written down
 [[ -e $home/made-profiles || ! -r $home/previous-profile ]] || print -r -- "$(<$home/previous-profile) Bangla" > $home/made-profiles
 made=(${(f)"$(saved made-profiles || true)"}); before=$(setting Default); startup=$(setting Startup)
@@ -35,28 +94,16 @@ if (( ${made[(Ie)$before]} )); then before=$(<$home/previous-profile); fi
 if (( ${made[(Ie)$startup]} )); then startup=$(saved previous-startup || print -r -- $before); fi
 print -r -- $before > $home/previous-profile; print -r -- $startup > $home/previous-startup
 name="$before Bangla"; while (( ! ${made[(Ie)$name]} )) && exists $name; do name+=' 2'; done      # a profile of that name that is your own stays as it is
-if exists $name; then say "profile \"$name\" is already there"
-else
-  file="$home/${name//\//-}.terminal"; $home/make-profile.js $name $file $before >/dev/null
-  print -r -- $name >> $home/made-profiles; open -a Terminal $file
-  for i in {1..50}; do exists $name && break; sleep 0.2; done; exists $name || fail "Terminal did not import the profile; open \"$file\" by hand"
-  say "profile \"$name\" added"
-fi
+added=; updated=
+if exists $name; then say "profile \"$name\" is there"
+else (( ${made[(Ie)$name]} )) || print -r -- $name >> $home/made-profiles; take_in $before $name; added=1; say "profile \"$name\" added"; fi
+older=$($helper outdated $font) || fail "your Terminal profiles cannot be read"
+for p in ${(f)older}; do take_in $p $p close; updated=1; say "profile \"$p\" has the new version of the font"; done
 ask 'set default settings to settings set theName' $name; ask 'set startup settings to settings set theName' $name
-say "\"$name\" is now used for new windows"
-osascript - "$before" "$name" <<'SCRIPT' >/dev/null && { [[ -n $update ]] || say "windows that were already open now use the font too" }
-on run {oldName, newName}
-  tell application "Terminal"
-    repeat with w in windows
-      try
-        repeat with t in tabs of w
-          if name of current settings of t is oldName then set current settings of t to settings set newName
-        end repeat
-      end try
-    end repeat
-  end tell
-end run
-SCRIPT
-print; if [[ -n $update ]]; then print -r -- "Now quit Terminal (Command-Q) and open it again: until then it keeps using the earlier version of the font."; exit; fi
-print -r -- "Open a new Terminal window for the full fix. In windows that were already open the letters look right, but the"
-print -r -- "cursor at the prompt can still drift, because their shell was started before the fix."
+say "\"$name\" is used for new windows"
+for f in $fonts/BanglaTerminal-Light*.ttf(N); do [[ $f == $fonts/$font.ttf ]] || rm -f $f; done      # earlier versions
+print; if [[ -n $added ]]; then
+  print -r -- "Open a new Terminal window for the full fix. In windows that were already open the letters look right, but the"
+  print -r -- "cursor at the prompt can still drift, because their shell was started before the fix."
+elif [[ -n $updated ]]; then print -r -- "Windows that are open show the new version too. There is nothing to quit or restart."
+else print -r -- "Everything is up to date."; fi

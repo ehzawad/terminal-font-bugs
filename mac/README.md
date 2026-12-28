@@ -3,13 +3,15 @@
     mac/install      # no administrator password needed
     mac/uninstall    # puts everything back; only a copy of your earlier Terminal settings stays
 
-After pulling a newer version run `mac/install` again, then quit Terminal and open it again: a running Terminal keeps the font it
-started with.
+After pulling a newer version run `mac/install` again. Windows that are open change to the new font too; nothing has to be quit. (A new
+window appears for a moment: that is how Terminal takes in a profile.) Text size, colours and title of each window stay.
 
 What `install` changes, all inside your home folder:
 
-* `~/Library/Fonts/BanglaTerminal-Light.ttf`
-* a Terminal profile named "<your profile> Bangla", a copy of yours plus the font, used for new windows and at startup
+* `~/Library/Fonts/BanglaTerminal-Light-….ttf`. Every version has a name of its own, because a running Terminal never looks again for a font
+  it knows; earlier versions are removed
+* a Terminal profile named "<your profile> Bangla", a copy of yours plus the font, used for new windows and at startup. An update keeps
+  what you have changed in it, and also brings the new font to copies you have made of it
 * `~/.local/share/bangla-terminal/`: the private zsh, a copy of your Terminal settings from before, and the names of the profiles
   that `uninstall` has to bring back or remove
 * a few marked lines in `~/.zshenv` that move new Terminal windows into the private zsh
