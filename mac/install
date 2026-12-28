@@ -3,10 +3,12 @@
 #   1. installs the font "Bangla Terminal" for your user
 #   2. makes a private copy of zsh that agrees with Terminal.app about the width of Bangla letters
 #   3. adds a few marked lines to ~/.zshenv so that new Terminal windows continue in that copy
-#   4. adds a Terminal profile "<your profile> Bangla" that uses the font, and makes it the default
+#   4. adds one file to ~/.vim/pack that lets vim mark selected text without hiding parts of letters
+#   5. adds a Terminal profile "<your profile> Bangla" that uses the font, and makes it the default
 # Your current profile and /bin/zsh are left as they are. Undo everything with: mac/uninstall
 emulate -R zsh; setopt err_exit pipe_fail no_unset
 src=${0:A:h}; root=${src:h}; home=$HOME/.local/share/bangla-terminal; font=$HOME/Library/Fonts/BanglaTerminal-Light.ttf
+vim=$HOME/.vim/pack/bangla-terminal/start/bangla-terminal/plugin/bangla.vim
 say() { print -r -- "• $*" }; fail() { print -ru2 -- "✗ $*"; exit 1 }
 [[ $(uname) == Darwin ]] || fail "this part is for macOS"
 [[ -r $root/font/BanglaTerminal-Light.ttf ]] || fail "font/BanglaTerminal-Light.ttf is missing"
@@ -19,6 +21,8 @@ if out=$($home/patch-zsh /bin/zsh $home/zsh 2>&1); then
   say "private copy of zsh ready"
   zsh_env=$HOME/.zshenv; "$src/hook" remove $zsh_env; "$src/hook" add $zsh_env; say "new Terminal windows will use it (a few marked lines in ~/.zshenv)"
 else say "this version of zsh is not supported yet (${out##*$'\n'}); the font still works, but the prompt cursor can drift"; fi
+
+mkdir -p ${vim:h}; cp $src/bangla.vim $vim; say "vim marks selected text by its background only"
 
 ask() { osascript -e "tell application \"Terminal\" to $1" }
 before=$(defaults read com.apple.Terminal 'Default Window Settings' 2>/dev/null || print Basic)

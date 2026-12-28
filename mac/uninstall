@@ -22,5 +22,7 @@ on run {oldName, newName}
 end run
 SCRIPT
 "${0:A:h}/hook" remove $HOME/.zshenv
+vim=$HOME/.vim/pack/bangla-terminal/start/bangla-terminal/plugin; rm -f $vim/bangla.vim
+while [[ $vim != $HOME ]] && rmdir $vim 2>/dev/null; do vim=${vim:h}; done      # only folders that are empty now
 rm -f $font $home/zsh $home/bangla-shell $home/patch-zsh $home/make-profile.js "$home/$name.terminal" $home/previous-profile
 print -r -- "Removed. Terminal uses \"$before\" again. The copy of your old settings is still in $home/terminal-settings-before.plist"
