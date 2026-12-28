@@ -228,6 +228,7 @@ for b in INV:
         syl(form+H,b+H); syl(form+H+ZWNJ,b+H)
         if ZWJ not in b:
             for n in range(2,6): syl(form+'া'*n,b+'া'*n)
+        for t in('াে','াে'+CB,'া'+CB+'ে'): syl(form+t,b+'ো'+CB*(CB in t))      # আলােচনা: what converters from old fonts make of ো. Chrome and Firefox draw it like ো, so nobody notices, and the web is full of it
         for v,(e,rest) in SPLIT.items():
             syl(form+e+CB+rest,b+v+CB)                       # পেঁৗ: old typing order
             if form[-1] in COMPOSED.values(): syl(form+e+rest,b+v); syl(form+e+rest+CB,b+v+CB)      # ে + া typed one by one: macOS joins them, but not behind ড় ঢ় য় typed as one character
@@ -260,14 +261,14 @@ def pick_level(cols,w12):
     """columns and natural width (1/12 columns) of a word -> letter width"""
     if not w12: return TOPLEV
     r=cols*12/w12; s=r if r<=1.16 else min(LEV[-1],1.16+.5*(r-1.16)); return max([k for k in range(len(LEV)) if LEV[k]<=s+.012] or [0])
-GM=A.gapmax; GMIN=-3; PADS=[*range(GM//2+2,36,2),*range(38,108,4)]; DEC=[(g,max(0,g-min(g//2,A.after))) for g in range(GMIN,GM+1)]+[(GM,p) for p in PADS]     # (gap, room before the first letter)
+GM=A.gapmax; GMIN=-3; PADS=[*range(GM//2+2,36,2),*range(38,88,4)]; DEC=[(g,max(0,g-min(g//2,A.after))) for g in range(GMIN,GM+1)]+[(GM,p) for p in PADS]     # (gap, room before the first letter)
 def inner(g): return g*A.inner//2                        # room inside a syllable: ে and া stay closer to their letter than syllables to each other
-def decide(room,n,seen=False):
+def decide(room,n):
     """room (steps) left by n half gaps (two between syllables, A.inner inside one) -> index into DEC. What the gaps do not take goes in front of the word, so that a comma or a question mark stands close behind it: the font cannot see
-    those, because they come from another font. More than A.front steps would tear a hole into the line, so beyond that the end of the word gets its share. A danda or a digit is `seen`, and the word always moves up to it"""
+    those, because they come from another font. More than A.front steps would tear a hole into the line, so beyond that the end of the word gets its share"""
     g=2*room//max(n,1)
     if g<=GM: return max(g,GMIN)-GMIN
-    spare=room-(n-2)*GM//2; p=spare-min(spare//2,A.after); p=p if seen else min(p,max(A.front,spare//2+7)); return min((i for i in range(len(DEC)) if DEC[i][0]==GM),key=lambda i:abs(DEC[i][1]-p))
+    spare=room-(n-2)*GM//2; p=min(spare-min(spare//2,A.after),max(A.front,spare//2+7)); return min((i for i in range(len(DEC)) if DEC[i][0]==GM),key=lambda i:abs(DEC[i][1]-p))
 DMARK=len(DEC); TIGHT=3
 def udec(k,d):
     """the gap sizes each letter width really needs: narrower letters are only chosen when little room is left, so they never get the widest gaps"""
@@ -335,7 +336,7 @@ for vec,i in MARK.items():
     for k in range(len(LEV)): m,x,dy=vec[k]; MK[i,k]=placed_mark(m,x,dy,k)
 LETTER={i:p for p,i in PART.items()}; SLOT={i:2 if kind[:2]!='in' else A.inner for kind,i in GAP0.items()}      # a gap counts in halves: two between syllables, A.inner inside one
 WIDE=max(sum(steps(LETTER[i][0],TOPLEV) if i in LETTER else {2:GM,1:inner(GM)}[SLOT[i]] if SLOT.get(i) else 0 for i in ps) for ps,*_ in S)      # the widest syllable, in steps
-SMIN,FAR=-92,108; SMAX=FAR+WIDE                              # a syllable starts at most FAR steps right of its column (need.py: 102 before a full stop, 82 elsewhere) and SMIN steps left of it (89, behind a digit), so inside its drawing the pen never leaves the places the last pass can tell apart, and always finds back
+SMIN,FAR=-92,96; SMAX=FAR+WIDE                              # a syllable starts at most FAR steps right of its column (need.py: 91) and SMIN steps left of it (89, behind a digit), so inside its drawing the pen never leaves the places the last pass can tell apart, and always finds back
 J={v:add(max(0,v*STEP)) for v in range(-SMAX,max(FAR,-SMIN)+1)}         # jumps, in steps; leftward ones get their negative width from GPOS
 JRUN={(e,n):add(max(0,-e*STEP),[rect(-14,n*STEP,HT-A.head,HT)]) for n,(lo,hi) in RUNS.items() for e in range(lo,hi+1)}      # jumps back from e that let the line run on by n steps
 LAP=2*WIDER-4                                                # so far the line across a gap reaches into the letter on its left: enough behind a syllable of two columns
@@ -441,10 +442,10 @@ def m_sum_gap(nmax=48,lo=-130,hi=230):                       # room in steps
     grp={('S',c):v for c,v in CS.items()}
     for x in sorted(set(PK.values())): grp.setdefault(('D',round(G[x][0]/STEP)),[]).append(x)
     for (u,k),x in UK.items(): grp.setdefault(('U',steps(SGL[u][1][0],k)),[]).append(x)
-    grp['quiet']=sorted({F,*BLANK,*MK.values(),*STRAY}); grp['slot']=[GAP0['first+'],GAP0['first']]; grp['inner']=[GAP0['in+'],GAP0['in']]; grp['E']=[*BACK.values(),*EK]; grp['plain']=PLAIN; cl,num=classmap(grp)
+    grp['quiet']=sorted({F,*BLANK,*MK.values(),*STRAY}); grp['slot']=[GAP0['first+'],GAP0['first']]; grp['inner']=[GAP0['in+'],GAP0['in']]; grp['E']=[*BACK.values(),*EK]; cl,num=classmap(grp)
     subs=[{**{x:ED[d] for x in(*BACK.values(),*EK)},**{x:(UKD if d in UDEC[k] else UEND)[u,k,d] for (u,k),x in UK.items()}} for d in range(DMARK)]; R=hi-lo+1; sid=lambda r,n:2+n*R+min(max(r,lo),hi)-lo
     def row(r,n,start=False):
-        me=0 if start else sid(r,n); end=NONE if start else decide(r,n); q={None:(0,0,end,NONE),num['plain']:(0,0,NONE if start else decide(r,n,True),NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE),num['slot']:(sid(r,min(n+2,nmax)),0,NONE,NONE),num['inner']:(sid(r,min(n+A.inner,nmax)),0,NONE,NONE)}
+        me=0 if start else sid(r,n); end=NONE if start else decide(r,n); q={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE),num['slot']:(sid(r,min(n+2,nmax)),0,NONE,NONE),num['inner']:(sid(r,min(n+A.inner,nmax)),0,NONE,NONE)}
         for key,c in num.items():
             if key[0]=='D': q[c]=(sid(r-key[1],n),0,NONE,NONE)
             elif key[0]=='S': q[c]=(sid(r+24*key[1],n),0,NONE,NONE) if n<nmax-6 else (0,0,decide(r+24*key[1],n),NONE)

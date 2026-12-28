@@ -36,7 +36,9 @@ REPH_ON+=[c+NUKTA for c in LOAN]
 # reph over two letters in names and loan words (বার্ন্ড, বার্ক্লে, আর্ন্স্ট, কার্ল্টন, কার্ফ্যু) and in the old spelling গবর্ন্মেণ্ট
 REPH_ON+='ক্ল গ্ল প্ল ব্ল ন্ট ন্ড ন্স্ট ল্ট স্প ফ্য ন্ম ণ্ম'.split()
 # what phonetic keyboards make of loan words (এক্স্রে, বেল্গ্রেড, কাল্প্রিট, ফুল্ক্রাম, কন্ক্রিট, রাশ্ট্র, ডিপার্ট্মেন্ট), and more of the old spelling (নির্জ্ঝর, গর্ব্ভ, সামর্ত্থ্য, দুর্ব্ব্যবহার, অন্তর্স্থ)
-CONJ+='ক্স্র ল্গ্র ল্প্র ল্ক্র ন্ক্র শ্ট্র'.split(); REPH_ON+='ট্ম জ্ঝ ব্ভ ব্ব্য ত্থ ত্থ্য স্থ'.split()
+CONJ+='ক্স্র ল্গ্র ল্প্র ল্ক্র ন্ক্র শ্ট্র গ্গ্র'.split(); REPH_ON+='ট্ম জ্ঝ ব্ভ ব্ব্য ত্থ ত্থ্য স্থ'.split()
+# reph over a word that begins with two letters (নির্ব্রণ, পুনর্জ্বলন, অন্তর্জ্বালা, নির্হ্রাদ, নির্ঘ্ন), more of the old spelling (দুর্জ্জ্ঞেয়, নির্জ্জ্বল, প্রাদুর্দ্ভাব), and loan words (সর্ফ্রাজ, ফার্ন্দান্দো, পার্স্নাল)
+REPH_ON+='ব্র জ্ব হ্র ঘ্ন ম্ল স্র শ্র স্ম জ্জ্ব জ্জ্ঞ দ্ভ ন্ধ ন্দ ফ্র স্ন স্ল'.split()
 # any conjunct can take ্য: বহ্ন্যুৎসব, তন্ব্যঙ্গী, কন্ট্র্যাক্ট, কনসাল্ট্যান্ট, শৌভ্র্য. Those not listed above are rare, so they come without the rarest signs (see signs)
 YA=[c+H+'য' for c in CONJ if c[-1]!='য' and c+H+'য' not in CONJ]
 def width(s):

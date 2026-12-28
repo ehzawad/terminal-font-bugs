@@ -23,7 +23,8 @@ and put the next one right behind it. A terminal cannot, so two things break:
   selections, colours and underlines stay where they should. All of this happens inside the font, in Apple's `morx` state
   machines; Terminal itself is not changed. The letters come from Noto Sans Bengali. Your own font stays in use for everything
   that is not Bangla.
-* **A shell that counts the same way** (branch `macos`). A private copy of zsh with ten vowel signs and the two joiners corrected.
+* **A shell that counts the same way** (branch `macos`). A private copy of zsh with ten signs (ং ঃ া ি ী ে ৈ ো ৌ ৗ) and the two
+  joiners corrected.
 
 | branch | what it holds |
 |---|---|
@@ -35,19 +36,27 @@ and put the next one right behind it. A terminal cannot, so two things break:
 * A word is never narrower than its columns. যান্ত্রিক gets seven columns and needs about four, so there is more room around it
   than in print. The font puts that room in front of the word, so that a comma or question mark stands close behind it (it cannot
   see them: they come from your other font). The price: a word full of joint letters, such as রাষ্ট্র, begins a line about two
-  columns further to the right. The few words with even more room, such as স্বরাষ্ট্রমন্ত্রী, keep part of it behind them.
+  columns further to the right, and stands as far from an opening quote or bracket. The few words with even more room, such as
+  স্বরাষ্ট্রমন্ত্রী, keep part of it behind them, and a few long words stand up to half a column away from a comma.
+* A suffix stands right behind its number (৪র্থ, ১০টি), so its room goes behind it: a comma or full stop there is half a column to
+  almost a whole one away.
 * A letter does not always stand in the column it is counted in. In ordinary text it is 0.4 columns away on average and about two
   and a half at most, so a highlight or the cursor box inside a word may sit a little next to its letter.
 * Programs that swap text and background colour for part of a word can hide what stands outside the coloured box. `mac/install`
   takes care of vim. For search hits in `less`, use `export LESS='--use-color -DSy'`.
 * A highlight that begins or ends between a letter and a vowel sign with a column of its own (কি, কো, কা) takes the whole syllable
   along with the part behind it.
-* If a row ends exactly with one letter and a sign that has no column of its own (শু, কঁ), a highlight or underline that ends there
-  misses the last column.
+* If the last syllable of a row is a single letter with a sign that has no column of its own (শু, শিশু, দিক্), a highlight or
+  underline that ends there misses the last column.
 * Terminal rounds its column to whole points. The font is made for the exact width of SF Mono, so gaps inside a word can differ by
-  about a point at sizes where the rounding is large (12, 14 and 17 points). Below 10 points the top line shows small breaks.
+  about a point at sizes where the rounding is large (12, 14 and 17 points). Menlo, Monaco and Courier New are a little narrower and
+  work too, with the least even gaps at 14 points. Below 10 points the top line shows small breaks.
 * Words of more than 24 columns are spaced in two or more pieces.
-* ো and ৌ typed as two separate signs (ে + া) leave one empty column behind them. Every common keyboard types them as one.
+* ো and ৌ stored as two separate signs (ে + া) leave one empty column behind them. Every common keyboard types them as one, but macOS
+  apps store the names of files that way. `ls | iconv -f UTF-8-MAC -t UTF-8` joins them again.
+* The wrong order া + ে, which old web text is full of, is drawn like ো, as Chrome and Firefox do. macOS's own apps show a dotted circle.
+* The font knows a fixed list of about 900 joint letters: all those in 120,000 words of macOS's own word list, and more. One that is
+  missing is drawn with a visible hasanta.
 
 The font is made for macOS Terminal.app. Other terminals place letters by other rules.
 
@@ -61,12 +70,14 @@ that limit this come from it. `--after` and `--front` say how much unused room m
 
 ## Tests
 
-`tests/run` compiles four small Swift tools, builds the font under a test name and runs everything, in about five minutes. The parts:
+`tests/run` compiles five small Swift tools, builds the font under a test name and runs everything, in about seven minutes. The parts:
 
 * `tests/check.py` lays text out by Terminal's own rules and checks that every letter is the one Noto Sans Bengali draws, that
   nothing leaves the grid, that highlights cover the right columns, and that every word has one letter width, even gaps, an
   unbroken top line and little room behind it. `--points` does the same on columns as wide as Terminal makes them at a given
   text size.
+* `tests/lexicon.swift` collects about 120,000 words from the list macOS takes its typing suggestions from, so that the font is also
+  tested on words nobody here chose.
 * `tests/shapes.py` lays every letter over the one in print: nothing misplaced, nothing missing, no hole in the top line.
 * `tests/fuzz.py` checks words that are half typed, cut off, recoloured, repeated, random or next to digits; `tests/ink.py` looks for
   letters that touch where print keeps them apart; `tests/minimize.py` shortens a failing string; `tests/trace.py` shows what became
@@ -75,6 +86,7 @@ that limit this come from it. `--after` and `--front` say how much unused room m
   picture on this page.
 * `tests/words.swift` reads Bangla text from the language files that come with macOS, as test text.
 * On branch `macos`: `tests/edit_fuzz.py zsh|vim ROUNDS SEED PROGRAM` applies random edits and checks that the screen shows what the
-  program holds, and `tests/hook_test.py` checks which windows get the private zsh.
+  program program holds, `tests/hook_test.py` checks which windows get the private zsh, and `tests/install_test.py` installs and uninstalls on
+  imaginary Macs in a throw-away folder.
 
 The font is under the SIL Open Font License (`font/OFL.txt`).
