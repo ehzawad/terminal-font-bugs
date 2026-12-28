@@ -1,28 +1,48 @@
 #!/bin/zsh -f
 # Puts everything back the way it was before mac/install.
 emulate -R zsh; setopt no_unset
-home=$HOME/.local/share/bangla-terminal; font=$HOME/Library/Fonts/BanglaTerminal-Light.ttf
-[[ -r $home/previous-profile ]] || { print -u2 "nothing to undo"; exit 1 }
-before=$(<$home/previous-profile); name="$before Bangla"
-osascript - "$before" "$name" <<'SCRIPT'
-on run {oldName, newName}
+home=$HOME/.local/share/bangla-terminal; font=$HOME/Library/Fonts/BanglaTerminal-Light.ttf; vim=$HOME/.vim/pack/bangla-terminal/start/bangla-terminal/plugin; left=0
+saved() { cat $home/$1 2>/dev/null }
+before=$(saved previous-profile)
+[[ -n $before || -e $font || -e $home/zsh || -e $vim/bangla.vim ]] || { print "nothing to undo"; exit }
+if [[ -n $before ]]; then
+  startup=$(saved previous-startup || print -r -- $before); made=(${(fu)"$(saved made-profiles || print -r -- "$before Bangla")"})
+  now=$(osascript - $before $startup $made <<'SCRIPT'
+on known(wanted) -- the profile from before, or Basic if it is gone
   tell application "Terminal"
-    set old to settings set oldName
-    if name of default settings is newName then set default settings to old
-    if name of startup settings is newName then set startup settings to old
-    repeat with w in windows
-      try
-        repeat with t in tabs of w
-          if name of current settings of t is newName then set current settings of t to old
+    if exists settings set wanted then return settings set wanted
+    return settings set "Basic"
+  end tell
+end known
+on run argv
+  set {oldDefault, oldStartup} to {known(item 1 of argv), known(item 2 of argv)}
+  tell application "Terminal"
+    repeat with i from 3 to count of argv
+      set mine to item i of argv
+      if exists settings set mine then
+        if name of default settings is mine then set default settings to oldDefault
+        if name of startup settings is mine then set startup settings to oldStartup
+        repeat with w in windows
+          try
+            repeat with t in tabs of w
+              if name of current settings of t is mine then set current settings of t to oldDefault
+            end repeat
+          end try
         end repeat
-      end try
+        delete settings set mine
+        if exists settings set mine then error "the profile " & mine & " is still there"
+      end if
     end repeat
-    if exists settings set newName then delete settings set newName
+    return name of default settings
   end tell
 end run
 SCRIPT
-"${0:A:h}/hook" remove $HOME/.zshenv
-vim=$HOME/.vim/pack/bangla-terminal/start/bangla-terminal/plugin; rm -f $vim/bangla.vim
-while [[ $vim != $HOME ]] && rmdir $vim 2>/dev/null; do vim=${vim:h}; done      # only folders that are empty now
-rm -f $font $home/zsh $home/bangla-shell $home/patch-zsh $home/make-profile.js "$home/$name.terminal" $home/previous-profile
-print -r -- "Removed. Terminal uses \"$before\" again. The copy of your old settings is still in $home/terminal-settings-before.plist"
+  ) && { for n in $made; do rm -f "$home/${n//\//-}.terminal"; done; rm -f $home/previous-profile $home/previous-startup $home/made-profiles; print -r -- "Terminal uses the profile \"$now\" again." } ||
+  { left=1; print -ru2 -- "Terminal did not go back to its old profile. Try mac/uninstall again, or choose another default in Terminal > Settings > Profiles and remove there: ${(j:, :)made}" }
+fi
+"${0:A:h}/hook" remove $HOME/.zshenv || left=1
+rm -f $vim/bangla.vim; while [[ $vim != $HOME ]] && rmdir $vim 2>/dev/null; do vim=${vim:h}; done      # only folders that are empty now
+rm -f $font $home/zsh $home/bangla-shell $home/patch-zsh $home/make-profile.js
+print -r -- "Font, private zsh and vim file are removed. Quit Terminal and open it again: until then it keeps the font it started with."
+[[ ! -e $home/terminal-settings-before.plist ]] || print -r -- "A copy of your Terminal settings from before is still in $home/terminal-settings-before.plist"
+exit $left

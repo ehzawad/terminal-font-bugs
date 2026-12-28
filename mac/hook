@@ -3,16 +3,18 @@
 emulate -R zsh; setopt err_exit no_unset; file=${2:A}
 begin='# >>> bangla-terminal >>>'; end='# <<< bangla-terminal <<<'
 case $1 in
- add) print -r -- "$begin added by mac/install, removed by mac/uninstall
+ add) { [[ ! -s $file || -z $(/usr/bin/tail -c 1 $file) ]] || print      # the last line of the file may lack its line end
+  print -r -- "$begin added by mac/install, removed by mac/uninstall
 # A new Terminal.app window continues in a copy of zsh that counts Bangla letters the way Terminal.app draws them.
 if [[ \$TERM_PROGRAM == Apple_Terminal && \$TERM != (screen|tmux)* && -o login && -o interactive && -t 0 && -t 1 \\
    && -z \$ZSH_EXECUTION_STRING && -z \$BANGLA_SHELL && -x ~/.local/share/bangla-terminal/bangla-shell ]]; then
   BANGLA_SHELL=1 exec ~/.local/share/bangla-terminal/bangla-shell
 fi
 unset BANGLA_SHELL
-$end" >> $file ;;
+$end" } >> $file ;;
  remove) [[ -e $file ]] || exit 0
-  /usr/bin/awk -v b="$begin" -v e="$end" 'index($0,b)==1{s=1} !s{print} index($0,e)==1{s=0}' $file > $file.new
-  if [[ -s $file.new ]]; then cat $file.new > $file; else rm -f $file; fi; rm -f $file.new ;;
+  /usr/bin/awk -v b="$begin" -v e="$end" '!s && index($0,b)==1 {s=1; held=""} s {held=held $0 ORS; if(index($0,e)==1) s=0; next} {print} END {if(s) printf "%s",held; exit s}' $file > $file.new ||
+   { rm -f $file.new; print -u2 "$file has a line \"$begin\" but no \"$end\" behind it, so it was left alone: please take those lines out by hand"; exit 1 }
+  if [[ -s $file.new || -L $2 ]]; then cat $file.new > $file; else rm -f $file; fi; rm -f $file.new ;;      # (a link into a folder of dotfiles stays, and so does its target)
  *) print -u2 "usage: hook add|remove FILE"; exit 2 ;;
 esac

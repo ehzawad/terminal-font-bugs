@@ -19,24 +19,30 @@ update=; cmp -s $root/font/BanglaTerminal-Light.ttf $font || { [[ ! -e $font ]] 
 for f in bangla-shell patch-zsh make-profile.js; do cp $src/$f $home/$f.new; chmod 755 $home/$f.new; mv -f $home/$f.new $home/$f; done
 if out=$($home/patch-zsh /bin/zsh $home/zsh 2>&1 && $home/zsh -fc true 2>&1); then      # (macOS checks a new program when it first starts: half a second that your first window need not wait for)
   say "private copy of zsh ready"
-  zsh_env=$HOME/.zshenv; "$src/hook" remove $zsh_env; "$src/hook" add $zsh_env; say "new Terminal windows will use it (a few marked lines in ~/.zshenv)"
+  if "$src/hook" remove $HOME/.zshenv && "$src/hook" add $HOME/.zshenv; then say "new Terminal windows will use it (a few marked lines in ~/.zshenv)"; fi
 else say "this version of zsh is not supported yet (${out##*$'\n'}); the font still works, but the prompt cursor can drift"; fi
 
 mkdir -p ${vim:h}; cp $src/bangla.vim $vim; say "vim marks selected text by its background only"
 
-ask() { osascript -e "tell application \"Terminal\" to $1" }
-before=$(defaults read com.apple.Terminal 'Default Window Settings' 2>/dev/null || print Basic)
-if [[ $before == *' Bangla' && -r $home/previous-profile ]]; then before=$(<$home/previous-profile); fi
-name="$before Bangla"; print -r -- $before > $home/previous-profile
-exists() { [[ $(ask "exists settings set \"$name\"") == true ]] }
-if exists; then say "profile \"$name\" is already there"
+ask() { osascript -e 'on run {theName}' -e "tell application \"Terminal\" to $1" -e 'end run' -- $2 }      # names travel as arguments, so quotes in them do no harm
+exists() { [[ $(ask 'exists settings set theName' $1) == true ]] }
+setting() { defaults read com.apple.Terminal "$1 Window Settings" 2>/dev/null || print Basic }
+saved() { cat $home/$1 2>/dev/null }
+# What mac/uninstall needs to know: your default and startup profile from before, and the profiles that were added. After an earlier run the current ones are ours, and what was there before is already written down
+[[ -e $home/made-profiles || ! -r $home/previous-profile ]] || print -r -- "$(<$home/previous-profile) Bangla" > $home/made-profiles
+made=(${(f)"$(saved made-profiles || true)"}); before=$(setting Default); startup=$(setting Startup)
+if (( ${made[(Ie)$before]} )); then before=$(<$home/previous-profile); fi
+if (( ${made[(Ie)$startup]} )); then startup=$(saved previous-startup || print -r -- $before); fi
+print -r -- $before > $home/previous-profile; print -r -- $startup > $home/previous-startup
+name="$before Bangla"; while (( ! ${made[(Ie)$name]} )) && exists $name; do name+=' 2'; done      # a profile of that name that is your own stays as it is
+if exists $name; then say "profile \"$name\" is already there"
 else
-  file="$home/$name.terminal"; $home/make-profile.js $name $file $before >/dev/null
-  open -a Terminal $file
-  for i in {1..50}; do exists && break; sleep 0.2; done; exists || fail "Terminal did not import the profile; open \"$file\" by hand"
+  file="$home/${name//\//-}.terminal"; $home/make-profile.js $name $file $before >/dev/null
+  print -r -- $name >> $home/made-profiles; open -a Terminal $file
+  for i in {1..50}; do exists $name && break; sleep 0.2; done; exists $name || fail "Terminal did not import the profile; open \"$file\" by hand"
   say "profile \"$name\" added"
 fi
-ask "set default settings to settings set \"$name\""; ask "set startup settings to settings set \"$name\""
+ask 'set default settings to settings set theName' $name; ask 'set startup settings to settings set theName' $name
 say "\"$name\" is now used for new windows"
 osascript - "$before" "$name" <<'SCRIPT' >/dev/null && { [[ -n $update ]] || say "windows that were already open now use the font too" }
 on run {oldName, newName}

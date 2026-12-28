@@ -18,6 +18,7 @@ function! s:Marks() abort
   call s:Mark('Visual', [239, '#4e4e4e'], [252, '#d0d0d0'])
   call s:Mark('Search', [58, '#5f5f00'], [228, '#ffff87'])
   call s:Mark('IncSearch', [94, '#875f00'], [222, '#ffd787'])
+  call s:Mark('CurSearch', [94, '#875f00'], [222, '#ffd787'])
 endfunction
 
 augroup bangla_terminal
