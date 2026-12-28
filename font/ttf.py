@@ -1,4 +1,4 @@
-"""A small, dependency-free TrueType compiler: quadratic outlines + cmap + GSUB ligatures."""
+"""A small, dependency-free TrueType compiler: quadratic outlines + cmap + layout tables."""
 import struct
 from collections import defaultdict
 def _pad(b): return b+b'\0'*(-len(b)%4)
@@ -117,22 +117,63 @@ def name(d):
         e=v.encode('utf-16-be'); r+=struct.pack('>HHHHHH',3,1,0x409,i,len(e),len(s)); s+=e
     return struct.pack('>HHH',0,len(it),6+len(r))+r+s
 def compile_glyph(contours): return glyf_simple(to_points(contours))
-def build(path,glyphs,cmap_,ligs,names,asc,desc,weight=400,bold=False,upem=1000,avg=600,scripts=('DFLT',),features=('ccmp',),revision=1.0,ulines=(-100,50)):
+def composite(parts,done):
+    """parts: [(glyph id, dx, dy)] placed copies of simple glyphs already compiled in `done` (id -> compile_glyph result)"""
+    parts=[p for p in parts if done[p[0]][0]]
+    if not parts: return b'',(0,0,0,0),0,0
+    bb=[(done[g][1][0]+dx,done[g][1][1]+dy,done[g][1][2]+dx,done[g][1][3]+dy) for g,dx,dy in parts]
+    b=(min(x[0] for x in bb),min(x[1] for x in bb),max(x[2] for x in bb),max(x[3] for x in bb)); r=struct.pack('>hhhhh',-1,*b)
+    for i,(g,dx,dy) in enumerate(parts): r+=struct.pack('>HHhh',0x0003|(0x0400 if i==0 else 0)|(0x20 if i+1<len(parts) else 0),g,dx,dy)
+    return _pad(r),b,sum(done[p[0]][2] for p in parts),sum(done[p[0]][3] for p in parts),len(parts)
+def classes(m):
+    """ClassDef format 2: {glyph: class} as ranges"""
+    seg=[]
+    for g,c in sorted(m.items()):
+        if seg and g==seg[-1][1]+1 and c==seg[-1][2]: seg[-1][1]=g
+        else: seg.append([g,g,c])
+    return struct.pack('>HH',2,len(seg))+b''.join(struct.pack('>HHH',*x) for x in seg)
+def ranges(gs):
+    """Coverage format 2"""
+    seg=[]
+    for i,g in enumerate(sorted(gs)):
+        if seg and g==seg[-1][1]+1: seg[-1][1]=g
+        else: seg.append([g,g,i])
+    return struct.pack('>HH',2,len(seg))+b''.join(struct.pack('>HHH',*x) for x in seg)
+def pairs(width,second,unit):
+    """width: {glyph: columns}. A glyph with a glyph of `second` behind it gives up its width. The second glyph is not touched (a value for it would make the engine skip the next pair)"""
+    n=max(width.values())+1; rec=b''.join(struct.pack('>hh',0,-c*unit) for c in range(n)); cov=ranges(width); a=classes(width); b=classes({g:1 for g in second}); o=16+len(rec)
+    assert o+len(cov)+len(a)<65536; return struct.pack('>HHHHHHHH',2,o,4,0,o+len(cov),o+len(cov)+len(a),n,2)+rec+cov+a+b
+def gdef(n):
+    """call all n glyphs base glyphs. Without this, Core Text takes the width away from every combining sign as soon as a font has a GPOS table"""
+    return struct.pack('>HHHHHH',1,0,12,0,0,0)+struct.pack('>HHHHH',2,1,0,n-1,1)
+def gpos(adv,follow=(),features=('dist','kern'),scripts=('DFLT',)):
+    """adv: {glyph: change of its advance}; the way to give a glyph a negative advance. follow: arguments for pairs()"""
+    g=sorted(adv); st=struct.pack('>HHHH',2,8+2*len(g),4,len(g))+b''.join(struct.pack('>h',adv[x]) for x in g)+coverage(g)
+    lk=[struct.pack('>HHHH',1,0,1,8)+st]+[struct.pack('>HHHHHHI',9,0,1,8,1,2,8)+pairs(*f) for f in follow]; o=2+2*len(lk); ll=struct.pack('>H',len(lk)); body=b''
+    for x in lk: ll+=struct.pack('>H',o+len(body)); body+=x
+    assert o+len(body)-len(lk[-1])<65536; ll+=body; ft=struct.pack('>HH',0,len(lk))+b''.join(struct.pack('>H',i) for i in range(len(lk))); features=sorted(features)
+    fl=struct.pack('>H',len(features))+b''.join(struct.pack('>4sH',f.encode(),2+6*len(features)) for f in features)+ft
+    sc=struct.pack('>HH',4,0)+struct.pack('>HHH',0,0xffff,len(features))+b''.join(struct.pack('>H',i) for i in range(len(features)))
+    sl=struct.pack('>H',len(scripts))+b''.join(struct.pack('>4sH',x.encode(),2+6*len(scripts)) for x in sorted(scripts))+sc
+    return struct.pack('>HHHHH',1,0,10,10+len(sl),10+len(sl)+len(fl))+sl+fl+ll
+def build(path,glyphs,cmap_,ligs,names,asc,desc,weight=400,bold=False,upem=1000,avg=600,scripts=('DFLT',),features=('ccmp',),revision=1.0,ulines=(-100,50),tables=None):
     """glyphs: [(advance, compile_glyph(contours))], glyph 0 = .notdef"""
-    loca=[0];gl=[];mp=mc=0;hm=b'';X0=Y0=99999;X1=Y1=-99999;aw=0;off=0;rsb=32767
+    loca=[0];gl=[];mp=mc=cp=cc=ce=0;hm=b'';X0=Y0=99999;X1=Y1=-99999;aw=0;off=0;rsb=32767
     for adv,k in glyphs:
-        b,bb,np,nc=k; gl.append(b);off+=len(b);loca.append(off);hm+=struct.pack('>Hh',round(adv),bb[0]);aw=max(aw,round(adv));mp=max(mp,np);mc=max(mc,nc)
+        b,bb,np,nc=k[:4]; gl.append(b);off+=len(b);loca.append(off);hm+=struct.pack('>Hh',round(adv),bb[0]);aw=max(aw,round(adv));
+        if len(k)>4: cp=max(cp,np);cc=max(cc,nc);ce=max(ce,k[4])
+        else: mp=max(mp,np);mc=max(mc,nc)
         if b:rsb=min(rsb,round(adv)-bb[2]);X0=min(X0,bb[0]);Y0=min(Y0,bb[1]);X1=max(X1,bb[2]);Y1=max(Y1,bb[3])
     n=len(glyphs); assert n<65535
     T={}
     T['head']=struct.pack('>IIIIHHQQhhhhHHhhh',0x10000,int(revision*65536),0,0x5F0F3CF5,3,upem,3881606400,3881606400,X0,Y0,X1,Y1,1 if bold else 0,6,2,1,0)
     T['hhea']=struct.pack('>IhhhHhhhhhhhhhhhH',0x10000,asc,desc,0,aw,X0,rsb,X1,1,0,0,0,0,0,0,0,n)
-    T['maxp']=struct.pack('>IHHHHHHHHHHHHHH',0x10000,n,mp,mc,0,0,2,0,0,0,0,0,0,0,0)
+    T['maxp']=struct.pack('>IHHHHHHHHHHHHHH',0x10000,n,mp,mc,cp,cc,2,0,0,0,0,0,0,ce,1 if ce else 0)
     cps=sorted(cmap_)
     T['OS/2']=struct.pack('>HhHHHhhhhhhhhhhh10sIIII4sHHHhhhHHIIhhHHH',4,avg,weight,5,0,upem*13//20,upem*3//5,0,upem//13,upem*13//20,upem*3//5,0,upem*7//20,50,250,0,bytes([2,0,5,3,0,0,0,0,0,0]),1<<16,0,0,0,b'BNGT',(0x20 if bold else 0x40)|0x80,min(cps),min(0xffff,max(cps)),asc,desc,0,asc,-desc,1,0,500,700,0,32,max(len(q) for st in ligs for q in st) if ligs else 1)
     T['hmtx']=hm; T['cmap']=cmap(cmap_); T['loca']=b''.join(struct.pack('>I',o) for o in loca); T['glyf']=b''.join(gl)
     T['name']=name(names); T['post']=struct.pack('>IIhhIIIII',0x30000,0,ulines[0],ulines[1],0,0,0,0,0); T['GSUB']=gsub(ligs,scripts,features) if ligs else None
-    T={k:v for k,v in T.items() if v is not None}; t=sorted(T); e=0
+    T.update(tables or {}); T={k:v for k,v in T.items() if v is not None}; t=sorted(T); e=0
     while 2**(e+1)<=len(t):e+=1
     h=struct.pack('>IHHHH',0x10000,len(t),16*2**e,e,16*len(t)-16*2**e); o=12+16*len(t);body=b''
     for k in t: h+=struct.pack('>4sIII',k.encode(),_sum(T[k]),o+len(body),len(T[k])); body+=_pad(T[k])

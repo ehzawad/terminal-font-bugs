@@ -3,6 +3,8 @@ import unicodedata
 H='\u09cd'; NUKTA='\u09bc'; CB='\u0981'; ZWJ='\u200d'; ZWNJ='\u200c'
 CONS='কখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহ'
 NUK=['ড'+NUKTA,'ঢ'+NUKTA,'য'+NUKTA]                       # canonical (decomposed) spelling of ড় ঢ় য়
+DOTTED=[c+NUKTA for c in CONS if c+NUKTA not in NUK]        # a dot under any other letter
+LOAN='জফকখগ'                                                # the ones really in use: জ় ফ় ক় খ় গ় in the spelling of West Bengal and in careful loan words; the first two also as the last letter of a conjunct (গল্ফ়, ব্রোঞ্জ়)
 COMPOSED={'ড'+NUKTA:'\u09dc','ঢ'+NUKTA:'\u09dd','য'+NUKTA:'\u09df'}
 ASSAMESE='ৰৱ'
 VOWELS=['','া','ি','ী','ু','ূ','ৃ','ে','ৈ','ো','ৌ']
@@ -26,6 +28,17 @@ REPH_ON=list(CONS)+NUK[2:]+'''ক্য খ্য গ্য ঘ্য চ্য 
 # clusters found in real text (loan words, compounds) that the standard inventory leaves out
 CONJ+='''ক্ল্য ক্ষ্ণ্য ক্স্ট ক্স্ট্র গ্ভ্র গ্ল্য ঙ্ক্ষ্য জ্ল ঞ্জ্ঞ ট্র্য ট্ল ড্র্য ত্ক ত্ক্ষ ত্খ ত্প ত্ফ ত্স দ্গ্র দ্দ্য ন্থ্য ন্স্ট ফ্র্য ফ্ল্য ব্র্য ব্ল্য ভ্ড ম্স্ক
 র্ট্স র্দ্র্য র্স্ক স্ক্য স্ক্র্য স্ট্র্য স্ল্য খ্ব ঘ্ব ঘ্ল ঙ্ব ঙ্য ঙ্র চ্ন চ্র ছ্ব ছ্য ছ্র ঝ্ব ঝ্য ঝ্র ঞ্ব ঞ্য ঞ্র ঠ্ব ঠ্র ড্গ ঢ্ব ঢ্ম ণ্ন ণ্র ত্ল ন্ঢ প্ঢ প্ব ফ্ব ব্ঝ ব্ঢ ম্থ য্ব য্র ল্ঘ ল্ঢ ল্র শ্ঢ ষ্র স্ঢ'''.split()
+# old spelling with a doubled letter after reph (দুর্দ্দশা, আচার্য্য), and loan words written with every hasanta (ইন্স্যুরেন্স, চার্ল্স, ইন্স্পেক্টর)
+REPH_ON+='ক্ক গ্গ জ্জ্য ত্ত্য ত্ত্র দ্দ দ্ধ্ব প্প ম্ম্য য্য ষ্ণ্য ষ্ট্য ল্স ন্স ম্স প্স থ্র ড্র স্ট্র'.split()+list(ASSAMESE)
+CONJ+='''ন্স্য ন্স্ট্র ন্স্ট্য ন্স্প ন্স্প্র ন্স্প্ল ন্স্ফ ন্স্ক ন্স্ক্র ন্স্ল ন্স্ম ন্স্ত ন্স্থ ক্স্য ক্স্প ক্স্প্র ক্স্প্ল ক্স্ক ক্স্ক্ল ক্স্ক্র ক্স্ট্য
+স্প্ল্য স্ম্য ঘ্র্য ত্ত্র্য থ্র্য ল্ড্র ল্ফ্র ল্ব্র ণ্ট্র ক্ত্ব ষ্ম্য ম্ব্র্য ক্ট্য'''.split()+[c+NUKTA+H+x for c in LOAN for x in 'যর']
+REPH_ON+=[c+NUKTA for c in LOAN]
+# reph over two letters in names and loan words (বার্ন্ড, বার্ক্লে, আর্ন্স্ট, কার্ল্টন, কার্ফ্যু) and in the old spelling গবর্ন্মেণ্ট
+REPH_ON+='ক্ল গ্ল প্ল ব্ল ন্ট ন্ড ন্স্ট ল্ট স্প ফ্য ন্ম ণ্ম'.split()
+# what phonetic keyboards make of loan words (এক্স্রে, বেল্গ্রেড, কাল্প্রিট, ফুল্ক্রাম, কন্ক্রিট, রাশ্ট্র, ডিপার্ট্মেন্ট), and more of the old spelling (নির্জ্ঝর, গর্ব্ভ, সামর্ত্থ্য, দুর্ব্ব্যবহার, অন্তর্স্থ)
+CONJ+='ক্স্র ল্গ্র ল্প্র ল্ক্র ন্ক্র শ্ট্র'.split(); REPH_ON+='ট্ম জ্ঝ ব্ভ ব্ব্য ত্থ ত্থ্য স্থ'.split()
+# any conjunct can take ্য: বহ্ন্যুৎসব, তন্ব্যঙ্গী, কন্ট্র্যাক্ট, কনসাল্ট্যান্ট, শৌভ্র্য. Those not listed above are rare, so they come without the rarest signs (see signs)
+YA=[c+H+'য' for c in CONJ if c[-1]!='য' and c+H+'য' not in CONJ]
 def width(s):
     n=0
     for ch in s:
@@ -34,8 +47,12 @@ def width(s):
     return n
 def inventory():
     """-> list of consonant bases in canonical spelling (single letters first)"""
-    b=list(CONS)+NUK+list(ASSAMESE)+CONJ+['র'+H+x for x in REPH_ON if x!='র']
+    b=list(CONS)+NUK+DOTTED+list(ASSAMESE)+CONJ+YA+['র'+H+x for x in REPH_ON]
+    b+=[x+NUKTA for x in b if H in x and x[-1] in LOAN[:2]]
     b+=['র'+ZWJ+H+'য','র'+H+ZWJ+'য']                         # র‍্য as in র‍্যাব, both spellings in use
     seen=set(); return [x for x in b if not(x in seen or seen.add(x))]
+def signs(b):
+    """[(vowel sign, chandrabindu)] a base is known with"""
+    return [(v,m) for v in VOWELS for m in('',CB) if not m or b not in YA or v in('','া')]
 if __name__=='__main__':
     inv=inventory(); print(len(inv),'bases'); print(max(width(x) for x in inv),'max cells')
