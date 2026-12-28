@@ -15,10 +15,11 @@ import ttf,aat
 from aat import SETMARK,STAY
 ap=argparse.ArgumentParser(); ap.add_argument('--src',default=os.path.expanduser('~/Library/Fonts/NotoSansBengali[wdth,wght].ttf')); ap.add_argument('--cell',type=float,default=618.164,help='column width, 1000 = font size'); ap.add_argument('--weight',type=float,default=300)
 ap.add_argument('--stem',type=float,default=53); ap.add_argument('--head',type=float,default=49); ap.add_argument('--tall',type=float,default=1.06,help='letter height against the source design'); ap.add_argument('--style',default='Light'); ap.add_argument('--usweight',type=int,default=300); ap.add_argument('--family',default='Bangla Terminal')
-ap.add_argument('--gapmax',type=int,default=5,help='widest gap between letters, 1/24 column'); ap.add_argument('--inner',type=int,default=1,choices=(0,1,2),help='room inside a syllable (before া, after ে) in halves of the room between syllables'); ap.add_argument('--after',type=int,default=2,help='room behind a word, 1/24 column; what else a word does not use goes in front of it ...'); ap.add_argument('--front',type=int,default=54,help='... up to this much, beyond that both ends share'); ap.add_argument('--widest',type=float,default=1.22,help='widest letters, against their natural width'); ap.add_argument('--bottom',type=int,default=-228); ap.add_argument('--top',type=int,default=936); ap.add_argument('--asc',type=int,default=952); ap.add_argument('--desc',type=int,default=-241); ap.add_argument('--jobs',type=int,default=3); ap.add_argument('--stats',action='store_true'); ap.add_argument('--map',help='write what every glyph is, for tests/check.py'); ap.add_argument('out'); A=ap.parse_args()
-t0=time.time(); CELL=A.cell; HT0=615; HT=HT0*A.tall; NONE=0xffff; DELETED=0xffff
+ap.add_argument('--gapmax',type=int,default=5,help='widest gap between letters, 1/24 column'); ap.add_argument('--inner',type=int,default=1,choices=(0,1,2),help='room inside a syllable (before া, after ে) in halves of the room between syllables'); ap.add_argument('--after',type=int,default=2,help='room behind a word, 1/24 column; what else a word does not use goes in front of it ...'); ap.add_argument('--front',type=int,default=54,help='... up to this much, beyond that both ends share'); ap.add_argument('--widest',type=float,default=1.22,help='widest letters, against their natural width'); ap.add_argument('--bottom',type=int,default=-228); ap.add_argument('--top',type=int,default=936); ap.add_argument('--asc',type=int,default=952); ap.add_argument('--desc',type=int,default=-241); ap.add_argument('--vte',action='store_true',help='for the changed VTE library, which draws a word as a whole (see ubuntu/): single letters are placed like syllables, invisible joiners take no column, U+E000 behind a tight word gives it a quarter column more room, and x-height and cap height are the two edges of the top line'); ap.add_argument('--jobs',type=int,default=3); ap.add_argument('--stats',action='store_true'); ap.add_argument('--map',help='write what every glyph is, for tests/check.py'); ap.add_argument('out'); A=ap.parse_args()
+JOINER[0]=0 if A.vte else 1; REPH_ON+=[*NUK[:2],'ম্ব'] if A.vte else []; t0=time.time(); CELL=A.cell; HT0=615; HT=HT0*A.tall; NONE=0xffff; DELETED=0xffff
 STEP=CELL/24; UNIT=52; UPEM=round(1000*UNIT/STEP); SCALE=UNIT/STEP      # letter widths, gaps and positions are whole steps of 1/24 column, and a step is a whole number of font units, so nothing is ever rounded on the way
 WIDER=max([26]+[round(CELL*pt/1000)*1000/pt-CELL for pt in range(10,49)])      # Terminal rounds its column to whole points: at 17 points SF Mono gets 11 instead of 10.51. So a real column can be this much wider than CELL, and the lines between letters have to hold all the same
+if A.vte: WIDER=9                                             # there every letter stands where it should, to a quarter of a pixel
 LEV=[.55]+[round(.66*(A.widest/.66)**(i/6),3) for i in range(7)]; TOPLEV=len(LEV)-1  # letter widths a word can choose from
 # ---------------------------------------------------------------- source design
 hb.hb_font_get_nominal_glyph.restype=C.c_int; hb.hb_font_get_nominal_glyph.argtypes=[P,C.c_uint32,C.POINTER(U)]
@@ -111,6 +112,7 @@ def natural(l): return adv(l,-1)
 def parts(t):
     """[(letter, marks)] of a syllable as it looks in the middle of a word. letter = (glyph, what print adds to its advance at every width level): the pieces of many conjuncts stand
     closer together or further apart than their own widths say (ন্ন, ল্প, ক্ত). marks = [(mark, dx, dy)] for every level and, last, for the source design"""
+    if t in('ং','ঃ'): return parts('ক'+t)[-1:]
     if t.endswith('াা'): return parts(t[:-1])+(((AA,()),((),)*(len(LV)+1)),)      # নাাা, drawn out as in speech: Noto would put a dotted circle under the second sign
     at=[shaped(inst(wd,wg),t) for wd,_,wg in LV]+[shaped(REF,t)]; out=[]; assert len({tuple((g,tuple(m[0] for m in ms)) for g,_,ms in a) for a in at})==1,t
     for i,(g,_,_) in enumerate(at[-1]):
@@ -186,7 +188,9 @@ def draw_mark(m,k,dy):
     ks=[ymap(move(c,sx,0,dy),fy) for c in f.glyph(m)]; lo,hi=heights(ks); return clamp(ks,min(275,hi)) if lo<A.bottom or hi>A.top else ks
 def boxed(ch,box=CELL,cx=None,mark=False):
     """a character on its own, inside its own column"""
-    f=inst(100,min(WG,key=lambda w:abs(w-A.weight))); ks=f.glyph(nominal(f,ch)); xs=[c[i] for k in ks for c in k for i in range(1,len(c),2)]
+    f=inst(100,min(WG,key=lambda w:abs(w-A.weight))); ks=f.glyph(nominal(f,ch))
+    if A.vte and ch in SPLIT: a,b=(nominal(f,c) for c in SPLIT[ch]); ks=[*f.glyph(a),*(move(k,1,hb.hb_font_get_glyph_h_advance(f.font,a)/64) for k in f.glyph(b))]      # ো and ৌ without the dotted circle that Noto draws between their halves: they stand alone where a line of the terminal breaks in front of them
+    xs=[c[i] for k in ks for c in k for i in range(1,len(c),2)]
     if not xs: return []
     w=max(xs)-min(xs); s=min(1,(box-40)/w) if not mark else 1; mid=(min(xs)+max(xs))/2*s; fy=vertical(*bar(100,300)); return clamp([ymap(move(k,s,(box/2 if cx is None else cx)-mid),fy) for k in ks])
 # ---------------------------------------------------------------- glyph list
@@ -198,6 +202,8 @@ def work():
 add(CELL,[rect(60,CELL-60,0,60)])
 SINGLE=[c for c in CONS+'ৎ'+ASSAMESE+''.join(COMPOSED.values())+INDEP+'ংঃ']   # characters that form a syllable alone
 SHOWN={c:n for n,c in COMPOSED.items()}
+ALONE_TOO=[]
+if A.vte: ALONE_TOO,SINGLE=SINGLE,[]
 for c in range(0x0980,0x0a00):                               # every character on its own
     ch=chr(c)
     if not nominal(REF,ch): continue
@@ -206,12 +212,14 @@ for c in range(0x0980,0x0a00):                               # every character o
     else: cm[c]=add(CELL,boxed(ch,cx=CELL*.42 if ch in 'ংঃ' else None))
 for c in COMPOSED.values(): cm.setdefault(ord(c),add(CELL,[]))
 for c in(0x0964,0x0965): cm[c]=add(CELL,boxed(chr(c),cx=CELL*.34))
-for c in(0x200c,0x200d): cm[c]=add(CELL,[])
+for c in(0x200c,0x200d): cm[c]=add(CELL*JOINER[0],[])
+ROOM=[add(),add()] if A.vte else []                         # a quarter column more for a tight word: offered, taken
+if A.vte: MARGIN=70; cm[0xe000]=ROOM[0]; cm[0xe001]=add(0,[[('M',0,0)]])
 gl=lambda t:tuple(cm[ord(x)] for x in t)
 # syllables of more than one character: typed spelling -> shown spelling
 SYL={}
 def syl(typed,shown=None):
-    if len(typed)>1: SYL.setdefault(typed,shown or typed)
+    if len(typed)>1 or typed in ALONE_TOO: SYL.setdefault(typed,shown or typed)
 INV=inventory(); FIRM=[b for b in INV if H in b and joins(b)]
 INV=[b for b in INV if H not in b or ZWJ in b or joins(b) or any(b.startswith((x+H,x+NUKTA)) for x in FIRM)]      # letters that Noto itself keeps apart with a visible hasanta are two syllables (so ত্ + স্য in মত্স্য); only where a shorter conjunct would swallow the second letter (ন্স in ইন্স্পেক্টর, ল্ফ in গল্ফ়) the whole has to be known
 for b in INV:
@@ -236,6 +244,7 @@ for v in INDEP:
     syl(v+CB)
     if v in 'অএআ':
         for t in(H+'য',H+'যা',H+'যা'+CB): syl(v+t)
+for t in ALONE_TOO: syl(t,SHOWN.get(t))
 for t in('র'+H+'ৎ','র'+H+'ঋ','ত'+H+ZWJ,'র'+H+'ত'+H+ZWJ): syl(t)     # ভর্ৎসনা, নৈর্ঋত, and the old spelling of khanda ta
 MERGED={n:c for n,c in COMPOSED.items()}                    # ড় ঢ় য় typed as letter + dot: drawn by the same glyphs as the one-character spelling
 class Node:
@@ -281,7 +290,7 @@ BACK={c:work() for c in sorted({width(t) for t in SYL})}     # becomes the jump 
 def run_on(c,reach):
     """Terminal puts every syllable on its own column. When its columns are wider than CELL, the gap behind a syllable of c columns grows by c times the difference. The line of the next letter, which runs `reach` units beyond the gap, does not
     reach far enough then: by how many steps does the syllable's own line have to run on to its right? (Letters draw their line 10 units beyond their edge, and two lines overlap by 6 at least)"""
-    need=c*WIDER+6-reach; return 0 if need<=10 else math.ceil(need/STEP-1e-6)
+    need=c*WIDER+6-reach; return 0 if need<=10 or A.vte else math.ceil(need/STEP-1e-6)
 RUNS={1:(-10,100),2:(-44,150),3:(-10,144),4:(-12,144),5:(50,145),6:(66,164)}      # steps to run on -> where such a syllable ends, in steps from its first column (need.py measures it)
 RUN={n:work() for n in RUNS}                                 # a jump back that also draws this line
 EK=[work() for _ in LEV]; ED=[work() for _ in range(DMARK)]  # the same at the end of a word, once it knows the letter width, then the gap
@@ -313,14 +322,14 @@ def pieces(shown):
     return tuple(out)
 S={}
 for text,n in NODE.items():
-    if len(text)<2: continue
-    shown=SYL.get(text) or text.replace(ZWNJ,'').rstrip(ZWJ); key=(pieces(shown),ahead(text),width(text))
+    if len(text)<2 and text not in SYL: continue
+    shown=SYL.get(text) or text.replace(ZWNJ,'').rstrip(ZWJ); key=(pieces(shown) if place(text) or not A.vte else (F,*pieces(shown)),ahead(text),width(text))      # (a drawing that stands at the first character needs the jump to its place in front)
     if key not in S: S[key]=work()
     n.S=S[key]
 HOLD={c:add(CELL) for c in sorted({c for *_,c in S})}         # stands at the place of the drawing: one column wide, and tells the passes how many columns the syllable has. With the jumps, every glyph's own width is what Terminal gives it, so the text also stands on the grid in programs that add up the font's widths
 for c in SINGLE:
     t='ক'+c if c in 'ংঃ' else SHOWN.get(c,c); l,pl=parts(t)[-1]; SGL[cm[ord(c)]]=(c,(l,tuple(whole(pl[k]) for k in range(len(LEV))) if pl[-1] else ()))
-SINGLE_OF={n:cm[ord(c)] for n,c in MERGED.items()}
+SINGLE_OF={} if A.vte else {n:cm[ord(c)] for n,c in MERGED.items()}
 if A.stats: print('syllable keys %d, drawings %d, letters %d, marks %d, singles %d, trie %d, longest string %d'%(len(SYL),len(S),len(PART),len(MARK),len(SGL),len(NODE),max(len(k[0]) for k in S)),'%.1fs'%(time.time()-t0))
 PK={}; MK={}
 for (l,deep),i in PART.items():
@@ -336,7 +345,7 @@ for vec,i in MARK.items():
     for k in range(len(LEV)): m,x,dy=vec[k]; MK[i,k]=placed_mark(m,x,dy,k)
 LETTER={i:p for p,i in PART.items()}; SLOT={i:2 if kind[:2]!='in' else A.inner for kind,i in GAP0.items()}      # a gap counts in halves: two between syllables, A.inner inside one
 WIDE=max(sum(steps(LETTER[i][0],TOPLEV) if i in LETTER else {2:GM,1:inner(GM)}[SLOT[i]] if SLOT.get(i) else 0 for i in ps) for ps,*_ in S)      # the widest syllable, in steps
-SMIN,FAR=-92,96; SMAX=FAR+WIDE                              # a syllable starts at most FAR steps right of its column (need.py: 91) and SMIN steps left of it (89, behind a digit), so inside its drawing the pen never leaves the places the last pass can tell apart, and always finds back
+SMIN,FAR=(-116,120) if A.vte else (-92,96); SMAX=FAR+WIDE                              # a syllable starts at most FAR steps right of its column (need.py: 91) and SMIN steps left of it (89, behind a digit), so inside its drawing the pen never leaves the places the last pass can tell apart, and always finds back
 J={v:add(max(0,v*STEP)) for v in range(-SMAX,max(FAR,-SMIN)+1)}         # jumps, in steps; leftward ones get their negative width from GPOS
 JRUN={(e,n):add(max(0,-e*STEP),[rect(-14,n*STEP,HT-A.head,HT)]) for n,(lo,hi) in RUNS.items() for e in range(lo,hi+1)}      # jumps back from e that let the line run on by n steps
 LAP=2*WIDER-4                                                # so far the line across a gap reaches into the letter on its left: enough behind a syllable of two columns
@@ -386,11 +395,11 @@ def m_syllables():
         if q not in look: look[q]=len(subs); subs.append({q[0]:q[1]})
         return look[q]
     start={None:(0,0,NONE,NONE)}
-    for ch,n in ROOT.kids.items(): start[num[ch]]=(sid[n],SETMARK,NONE,NONE) if n in sid else (0,0,NONE,NONE)
-    for ch in ZWJ+ZWNJ: start[num[ch]]=(0,0,NONE,ALONE)      # a joiner that belongs to no syllable is one blank column of the word. Under its own glyph macOS would delete it afterwards, and its column would fall to the drawing in front
+    for ch,n in ROOT.kids.items(): start[num[ch]]=(sid[n],SETMARK,NONE,NONE) if n in sid else (0,0,NONE,become(n) if n.S else NONE)
+    for ch in ZWJ+ZWNJ: start[num[ch]]=(0,0,NONE,ALONE if JOINER[0] else GONE)      # a joiner that belongs to no syllable is one blank column of the word. Under its own glyph macOS would delete it afterwards, and its column would fall to the drawing in front
     rows=[start,start]
     for n in inner:
-        t=n.text; end=NONE if len(t)==1 else become(n); row=dict(start) if len(t)==1 else {None:(0,0,end,NONE),**{c:(0,STAY,end,NONE) for c in num.values()}}; here=place(t)      # (no entry for deleted glyphs: this pass reads the typed characters, and nothing has been deleted yet)
+        t=n.text; bare=len(t)==1 and not n.S; end=NONE if bare else become(n); row=dict(start) if bare else {None:(0,0,end,NONE),**{c:(0,STAY,end,NONE) for c in num.values()}}; here=place(t)      # (no entry for deleted glyphs: this pass reads the typed characters, and nothing has been deleted yet)
         for ch,q in n.kids.items():
             there=place(q.text); moved=there!=here; old=(OWN if here==0 else GONE) if moved else NONE; rest=LATER if width(ch) else GONE     # what the marked place turns into when the syllable moves on, and a character behind the drawing
             if q in sid: row[num[ch]]=(sid[q],SETMARK if moved else 0,old,NONE if moved else rest)
@@ -411,18 +420,19 @@ def m_insert(what):
 TABLES+=[(m_insert([(ps,s) for (ps,*_),s in S.items()]),False),(m_insert([((BACK[c],CLOSE[n]),s) for (_,n,c),s in S.items()]),False)]
 TABLES.append((aat.noncontextual({s:HOLD[c] for (*_,c),s in S.items()}),False)); CS={c:[h] for c,h in HOLD.items()}; 
 STRAY=[cm[c] for c in cm if unicodedata.category(chr(c))=='Mn']; INSIDE={cm[c]:add(CELL,boxed(chr(c),cx=CELL/2,mark=True)) for c in cm if unicodedata.category(chr(c))=='Mn'}   # a sign that fits no syllable stays with the letter before it and takes over its column (ttf.pairs)
-PLAIN=sorted({g for c,g in cm.items() if g not in SGL and unicodedata.category(chr(c))!='Mn' and c not in(0x200c,0x200d)})    # digits, symbols, danda, letters no longer in use: one column each, outside words
+PLAIN=sorted({g for c,g in cm.items() if g not in SGL and unicodedata.category(chr(c))!='Mn' and c not in(0x200c,0x200d,0xe000,0xe001)})    # digits, symbols, danda, letters no longer in use: one column each, outside words
 HOLDERS=list(HOLD.values())
-BLANK=[REST,*CLOSE.values()]; QUIET=[F,*BLANK,*GAP0.values(),*MARK.values(),*STRAY]
+BLANK=[REST,*CLOSE.values(),*ROOM[1:]]; OFFER=ROOM[:1]; QUIET=[F,*BLANK,*GAP0.values(),*MARK.values(),*STRAY]
 # 3. add up columns and natural width from left to right; the word's last glyph learns the letter width
 def m_sum_level(tmax=24,wmax=504):
     grp={('S',c):v for c,v in CS.items()}; w12=lambda l:round(natural(l)/CELL*12)
     for (l,deep),i in PART.items(): grp.setdefault(('D',w12(l)),[]).append(i)
     for u,(c,s) in SGL.items(): grp.setdefault(('U',w12(s[0])),[]).append(u)
-    grp['quiet']=QUIET; grp['E']=[*BACK.values()]; cl,num=classmap(grp); subs=[{**{x:EK[k] for x in BACK.values()},**{u:UK[u,k] for u in SGL}} for k in range(len(LEV))]
+    grp['quiet']=QUIET; grp['E']=[*BACK.values()]; grp.update({'room':OFFER} if OFFER else {}); cl,num=classmap(grp); subs=[{**{x:EK[k] for x in BACK.values()},**{u:UK[u,k] for u in SGL}} for k in range(len(LEV))]+[{x:ROOM[1]} for x in OFFER]
     T,W=tmax+1,wmax+1; sid=lambda t,w:2+min(w,wmax)*T+t; rows=[]
     def row(t,w,start=False):
         me=0 if start else sid(t,w); end=NONE if start else pick_level(t,w); r={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE)}
+        if OFFER: r[num['room']]=(me,0,NONE,NONE) if start or LEV[pick_level(t,w)]>.95 else (sid(t,max(w-3,0)),0,NONE,len(LEV))
         for key,c in num.items():
             if key[0]=='D': r[c]=(sid(t,w+key[1]),0,NONE,NONE)
             elif key[0]=='S': r[c]=(sid(t+key[1],w),0,NONE,NONE) if t+key[1]<tmax else (0,0,pick_level(t+key[1],w),NONE)
@@ -432,7 +442,7 @@ def m_sum_level(tmax=24,wmax=504):
 TABLES.append((m_sum_level(),False))
 # 4. carry it back from right to left: every letter takes its drawing for that width
 def m_carry_level():
-    grp={('K',k):[EK[k]]+[UK[u,k] for u in SGL] for k in range(len(LEV))}; grp['X']=list(PART.values())+list(MARK.values())+list(SGL); grp['quiet']=[F,*BACK.values(),*BLANK,*GAP0.values(),*HOLDERS,*STRAY]; cl,num=classmap(grp)
+    grp={('K',k):[EK[k]]+[UK[u,k] for u in SGL] for k in range(len(LEV))}; grp['X']=list(PART.values())+list(MARK.values())+list(SGL); grp['quiet']=[F,*BACK.values(),*BLANK,*OFFER,*GAP0.values(),*HOLDERS,*STRAY]; cl,num=classmap(grp)
     subs=[{**{i:PK[i,k] for i in PART.values()},**{i:MK[i,k] for i in MARK.values()},**{u:UK[u,k] for u in SGL}} for k in range(len(LEV))]
     def row(me,k): return {None:(0,0,NONE,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['X']:(me,0,NONE,NONE if k is None else k),**{num['K',j]:(2+j,0,NONE,NONE) for j in range(len(LEV))}}
     return contextual(cl,[row(0,None)]*2+[row(2+k,k) for k in range(len(LEV))],subs)
@@ -442,10 +452,10 @@ def m_sum_gap(nmax=48,lo=-130,hi=230):                       # room in steps
     grp={('S',c):v for c,v in CS.items()}
     for x in sorted(set(PK.values())): grp.setdefault(('D',round(G[x][0]/STEP)),[]).append(x)
     for (u,k),x in UK.items(): grp.setdefault(('U',steps(SGL[u][1][0],k)),[]).append(x)
-    grp['quiet']=sorted({F,*BLANK,*MK.values(),*STRAY}); grp['slot']=[GAP0['first+'],GAP0['first']]; grp['inner']=[GAP0['in+'],GAP0['in']]; grp['E']=[*BACK.values(),*EK]; cl,num=classmap(grp)
+    taken=ROOM[1:]; grp['quiet']=sorted({F,*BLANK,*OFFER,*MK.values(),*STRAY}-{*taken}); grp.update({'room':taken} if taken else {}); grp['slot']=[GAP0['first+'],GAP0['first']]; grp['inner']=[GAP0['in+'],GAP0['in']]; grp['E']=[*BACK.values(),*EK]; cl,num=classmap(grp)
     subs=[{**{x:ED[d] for x in(*BACK.values(),*EK)},**{x:(UKD if d in UDEC[k] else UEND)[u,k,d] for (u,k),x in UK.items()}} for d in range(DMARK)]; R=hi-lo+1; sid=lambda r,n:2+n*R+min(max(r,lo),hi)-lo
     def row(r,n,start=False):
-        me=0 if start else sid(r,n); end=NONE if start else decide(r,n); q={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE),num['slot']:(sid(r,min(n+2,nmax)),0,NONE,NONE),num['inner']:(sid(r,min(n+A.inner,nmax)),0,NONE,NONE)}
+        me=0 if start else sid(r,n); end=NONE if start else decide(r,n); q={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE),**({num['room']:(sid(r+6,n),0,NONE,NONE)} if taken else {}),num['slot']:(sid(r,min(n+2,nmax)),0,NONE,NONE),num['inner']:(sid(r,min(n+A.inner,nmax)),0,NONE,NONE)}
         for key,c in num.items():
             if key[0]=='D': q[c]=(sid(r-key[1],n),0,NONE,NONE)
             elif key[0]=='S': q[c]=(sid(r+24*key[1],n),0,NONE,NONE) if n<nmax-6 else (0,0,decide(r+24*key[1],n),NONE)
@@ -465,7 +475,7 @@ def m_carry_gap():
     for (u,k),x in UK.items(): grp.setdefault(('one',line(u),k),[]).append(x)
     for c,x in BACK.items(): grp['B',c]=[x]
     for kind,x in GAP0.items(): grp['gap',kind]=[x]
-    grp['quiet']=sorted({F,*BLANK,*EK,*HOLDERS,*MK.values(),*STRAY}); cl,num=classmap(grp); ends=2*DMARK
+    grp['quiet']=sorted({F,*BLANK,*OFFER,*EK,*HOLDERS,*MK.values(),*STRAY}); cl,num=classmap(grp); ends=2*DMARK
     subs=[{x:GD[kind][d] for kind,x in GAP0.items()} for d in range(DMARK)]+[{x:UKD[u,k,udec(k,d)] for (u,k),x in UK.items()} for d in range(DMARK)]+[{x:UKD[u,k,udec(k,d)] for (u,k,d),x in UEND.items()}]+[{x:RUN[n] for x in BACK.values()} for n in RUN]
     sid=lambda c,d,v:2+(c*DMARK+d)*len(reach)+v
     def row(c,d,v):
@@ -476,7 +486,7 @@ def m_carry_gap():
             if t=='K': q[z]=(sid(c,key[1],key[2]),0,NONE,ends)
             elif t=='W': q[z]=(sid(key[1],d,v),0,NONE,NONE)
             elif t=='one': q[z]=(sid(c,d,meets(key[1],key[2],udec(key[2],d))),0,NONE,DMARK+d)
-            elif t=='gap': q[z]=(sid(c,d,v if key[1][:2]=='in' else reach.index(LAP) if key[1]=='first+' else 0),0,NONE,caps[c][d])
+            elif t=='gap': q[z]=(sid(c,d,v if key[1][:2]=='in' else reach.index(LAP) if key[1]=='first+' and LAP in reach else 0),0,NONE,caps[c][d])
             elif t=='B': n=min(run_on(key[1],reach[v]),max(RUN)) if v else 0; q[z]=(me,0,NONE,ends+n if n else NONE)
         return q
     return contextual(cl,chain([row(0,None,0)]*2,(row(c,d,v) for c in range(len(caps)) for d in range(DMARK) for v in range(len(reach)))),subs)
@@ -495,7 +505,7 @@ def m_walk():
     for (u,k,d),x in UKD.items(): w=steps(SGL[u][1][0],k); grp.setdefault(('U',*(behind(SGL[u][0],k,ugap(u,d,on),w,lined(u,on)) for on in(False,True)),w+DEC[d][1],w,rt(SGL[u][1])),[]).append(x)
     for kind in GD:
         for d in range(DMARK): grp['G',kind,d]=[GD[kind][d]]
-    grp['quiet']=sorted({*BLANK,*MK.values()}); grp['P']=[F]; grp['N']=[*BACK.values(),*EK,*ED]
+    grp['quiet']=sorted({*BLANK,*OFFER,*MK.values()}); grp['P']=[F]; grp['N']=[*BACK.values(),*EK,*ED]
     for n,x in RUN.items(): grp['T',n]=[x]
     grp['stray']=STRAY; grp['plain']=PLAIN; cl,num=classmap(grp); subs=[]; memo={}
     def sub(m):
@@ -547,7 +557,10 @@ assert len(G)<65535,'too many glyphs'
 if A.stats: print('tables KB',[len(t[0][1])//1024 for t in TABLES],'glyphs',len(G),'single finals',len(FINAL),'%.1fs'%(time.time()-t0))
 # ---------------------------------------------------------------- outlines and output
 def units(v): n=v/STEP; return round(n)*UNIT if abs(n-round(n))<1e-6 else round(v*SCALE)
-def compiled(ks): return ttf.compile_glyph([[(c[0],)+tuple(v*SCALE for v in c[1:]) for c in k] for k in ks])
+def compiled(ks):
+    """cairo places the box of a letter that stands between two pixels up to half a pixel beside the letter, and what is outside of the box can get lost when a part of the window is drawn again. Two points, which nobody sees, make the box so much bigger. U+E001 has only these points, so that the library knows the difference"""
+    if A.vte and ks: lo,hi=heights(ks); xs=[c[i] for k in ks for c in k for i in range(1,len(c),2)]; ks=[*ks,[('M',min(xs)-MARGIN,lo-MARGIN)],[('M',max(xs)+MARGIN,hi+MARGIN)]]
+    return ttf.compile_glyph([[(c[0],)+tuple(v*SCALE for v in c[1:]) for c in k] for k in ks])
 def outline(job): return compiled(draw_part(job[1],job[2],job[3]) if job[0]=='part' else draw_mark(*job[1:]))
 def chunk(p): return [outline(j) for j in p]
 jobs=sorted({a for _,a in G if isinstance(a,tuple) and a[0]!='copy'},key=repr); size=len(jobs)//(A.jobs*6)+1; cuts=[jobs[i:i+size] for i in range(0,len(jobs),size)]
@@ -555,7 +568,7 @@ with multiprocessing.get_context('fork').Pool(A.jobs) as pool: art={j:o for p,r 
 done={i:art[a] if isinstance(a,tuple) else compiled(a or []) for i,(_,a) in enumerate(G) if not(isinstance(a,tuple) and a[0]=='copy')}
 OUT=[(units(adv),ttf.composite(a[1],done) if isinstance(a,tuple) and a[0]=='copy' else done[i]) for i,(adv,a) in enumerate(G)]
 fam=A.family; ps=fam.replace(' ','')+'-'+A.style; plain=A.style in('Regular','Bold')
-info=ttf.build(A.out,OUT,cm,[],{0:'Derived from Noto Sans Bengali, Copyright 2025 The Noto Project Authors (https://github.com/notofonts/bengali)',1:fam if plain else fam+' '+A.style,2:A.style if plain else 'Regular',3:ps+';2.0',4:fam+' '+A.style,5:'Version 2.0',6:ps,13:'This Font Software is licensed under the SIL Open Font License, Version 1.1.',14:'https://openfontlicense.org',16:fam,17:A.style},round(A.asc*SCALE),round(A.desc*SCALE),upem=UPEM,avg=round(600*SCALE),ulines=(round(-100*SCALE),round(50*SCALE)),weight=A.usweight,bold=A.style=='Bold',revision=2.0,
+info=ttf.build(A.out,OUT,cm,[],{0:'Derived from Noto Sans Bengali, Copyright 2025 The Noto Project Authors (https://github.com/notofonts/bengali)',1:fam if plain else fam+' '+A.style,2:A.style if plain else 'Regular',3:ps+';2.0',4:fam+' '+A.style,5:'Version 2.0',6:ps,13:'This Font Software is licensed under the SIL Open Font License, Version 1.1.',14:'https://openfontlicense.org',16:fam,17:A.style},round(A.asc*SCALE),round(A.desc*SCALE),upem=UPEM,avg=round(600*SCALE),ulines=(round(-100*SCALE),round(50*SCALE)),heights=(round((HT-A.head)*SCALE),round(HT*SCALE)) if A.vte else (500,700),weight=A.usweight,bold=A.style=='Bold',revision=2.0,
     tables={'morx':aat.morx(TABLES),'GDEF':ttf.gdef(len(G)),'GPOS':ttf.gpos({**{x:v*UNIT for v,x in J.items() if v<0},**{x:-e*UNIT for (e,n),x in JRUN.items() if e>0},**{x:(inner(DEC[d][0]) if kind[:2]=='in' else DEC[d][0])*UNIT for kind in GD for d,x in enumerate(GD[kind]) if DEC[d][0]<0}},[({x:1 for x in(*FINAL.values(),*PLAIN,*INSIDE.values(),*HOLD.values(),REST)},list(INSIDE.values()),24*UNIT)])})
 print(info,'%.1fs'%(time.time()-t0))
 if A.map:

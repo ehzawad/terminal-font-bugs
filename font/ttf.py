@@ -19,7 +19,7 @@ def to_points(contours):
             if a[2] and b[2] and a[:2]==b[:2] and len(p)>3: continue
             if a[2] and not b[2] and not n[2] and 2*a[0]==b[0]+n[0] and 2*a[1]==b[1]+n[1]: continue
             q.append(a)
-        if len(q)>=3: out.append(q)
+        if len(q)>=3 or len(k)==1: out.append(q)      # (a single point draws nothing, but it counts for the size of the glyph)
     return out
 def glyf_simple(pts):
     if not pts: return b'',(0,0,0,0),0,0
@@ -156,7 +156,7 @@ def gpos(adv,follow=(),features=('dist','kern'),scripts=('DFLT',)):
     sc=struct.pack('>HH',4,0)+struct.pack('>HHH',0,0xffff,len(features))+b''.join(struct.pack('>H',i) for i in range(len(features)))
     sl=struct.pack('>H',len(scripts))+b''.join(struct.pack('>4sH',x.encode(),2+6*len(scripts)) for x in sorted(scripts))+sc
     return struct.pack('>HHHHH',1,0,10,10+len(sl),10+len(sl)+len(fl))+sl+fl+ll
-def build(path,glyphs,cmap_,ligs,names,asc,desc,weight=400,bold=False,upem=1000,avg=600,scripts=('DFLT',),features=('ccmp',),revision=1.0,ulines=(-100,50),tables=None):
+def build(path,glyphs,cmap_,ligs,names,asc,desc,weight=400,bold=False,upem=1000,avg=600,scripts=('DFLT',),features=('ccmp',),revision=1.0,ulines=(-100,50),heights=(500,700),tables=None):
     """glyphs: [(advance, compile_glyph(contours))], glyph 0 = .notdef"""
     loca=[0];gl=[];mp=mc=cp=cc=ce=0;hm=b'';X0=Y0=99999;X1=Y1=-99999;aw=0;off=0;rsb=32767
     for adv,k in glyphs:
@@ -170,7 +170,7 @@ def build(path,glyphs,cmap_,ligs,names,asc,desc,weight=400,bold=False,upem=1000,
     T['hhea']=struct.pack('>IhhhHhhhhhhhhhhhH',0x10000,asc,desc,0,aw,X0,rsb,X1,1,0,0,0,0,0,0,0,n)
     T['maxp']=struct.pack('>IHHHHHHHHHHHHHH',0x10000,n,mp,mc,cp,cc,2,0,0,0,0,0,0,ce,1 if ce else 0)
     cps=sorted(cmap_)
-    T['OS/2']=struct.pack('>HhHHHhhhhhhhhhhh10sIIII4sHHHhhhHHIIhhHHH',4,avg,weight,5,0,upem*13//20,upem*3//5,0,upem//13,upem*13//20,upem*3//5,0,upem*7//20,50,250,0,bytes([2,0,5,3,0,0,0,0,0,0]),1<<16,0,0,0,b'BNGT',(0x20 if bold else 0x40)|0x80,min(cps),min(0xffff,max(cps)),asc,desc,0,asc,-desc,1,0,500,700,0,32,max(len(q) for st in ligs for q in st) if ligs else 1)
+    T['OS/2']=struct.pack('>HhHHHhhhhhhhhhhh10sIIII4sHHHhhhHHIIhhHHH',4,avg,weight,5,0,upem*13//20,upem*3//5,0,upem//13,upem*13//20,upem*3//5,0,upem*7//20,50,250,0,bytes([2,0,5,3,0,0,0,0,0,0]),1<<16,0,0,0,b'BNGT',(0x20 if bold else 0x40)|0x80,min(cps),min(0xffff,max(cps)),asc,desc,0,asc,-desc,1,0,*heights,0,32,max(len(q) for st in ligs for q in st) if ligs else 1)
     T['hmtx']=hm; T['cmap']=cmap(cmap_); T['loca']=b''.join(struct.pack('>I',o) for o in loca); T['glyf']=b''.join(gl)
     T['name']=name(names); T['post']=struct.pack('>IIhhIIIII',0x30000,0,ulines[0],ulines[1],0,0,0,0,0); T['GSUB']=gsub(ligs,scripts,features) if ligs else None
     T.update(tables or {}); T={k:v for k,v in T.items() if v is not None}; t=sorted(T); e=0

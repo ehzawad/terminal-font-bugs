@@ -41,12 +41,8 @@ CONJ+='ক্স্র ল্গ্র ল্প্র ল্ক্র ন্ক
 REPH_ON+='ব্র জ্ব হ্র ঘ্ন ম্ল স্র শ্র স্ম জ্জ্ব জ্জ্ঞ দ্ভ ন্ধ ন্দ ফ্র স্ন স্ল'.split()
 # any conjunct can take ্য: বহ্ন্যুৎসব, তন্ব্যঙ্গী, কন্ট্র্যাক্ট, কনসাল্ট্যান্ট, শৌভ্র্য. Those not listed above are rare, so they come without the rarest signs (see signs)
 YA=[c+H+'য' for c in CONJ if c[-1]!='য' and c+H+'য' not in CONJ]
-def width(s):
-    n=0
-    for ch in s:
-        if unicodedata.category(ch)=='Mn': continue      # exactly Terminal's (and glibc's) rule
-        n+=1
-    return n
+JOINER=[1]                                                 # columns of an invisible joiner: 1 in Terminal on the Mac, 0 on Linux
+def width(s): return sum(JOINER[0] if ch in ZWJ+ZWNJ else unicodedata.category(ch)!='Mn' for ch in s)      # otherwise exactly Terminal's (and glibc's) rule
 def inventory():
     """-> list of consonant bases in canonical spelling (single letters first)"""
     b=list(CONS)+NUK+DOTTED+list(ASSAMESE)+CONJ+YA+['র'+H+x for x in REPH_ON]
