@@ -1,0 +1,7 @@
+#!/bin/sh
+# Compiles the test tools, builds the font under a test name and runs every test. --quick runs only the main one.
+set -e
+cd "$(dirname "$0")"; mkdir -p out
+for t in shape sheet words bench; do [ out/$t -nt $t.swift ] || swiftc -O -suppress-warnings $t.swift -o out/$t; done
+[ -s out/real.txt ] || { cat corpus.txt; out/words; } > out/real.txt
+exec python3 suite.py --build "$@"
