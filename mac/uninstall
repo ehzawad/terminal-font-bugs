@@ -27,7 +27,7 @@ on run argv
           try -- (there are windows without tabs)
             repeat with t in tabs of w
               try
-                if name of current settings of t is mine then set current settings of t to oldDefault
+                if name of current settings of t is mine then my change(t, oldDefault)
               end try
             end repeat
           end try
@@ -39,6 +39,18 @@ on run argv
     return name of default settings
   end tell
 end run
+on change(t, theSettings) -- the text size and colours that you have given to this one window stay
+  tell application "Terminal"
+    set mine to {font size, background color, normal text color, bold text color, cursor color} of current settings of t
+    set current settings of t to theSettings
+    set s to current settings of t
+    if font size of s is not item 1 of mine then set font size of s to item 1 of mine
+    if background color of s is not item 2 of mine then set background color of s to item 2 of mine
+    if normal text color of s is not item 3 of mine then set normal text color of s to item 3 of mine
+    if bold text color of s is not item 4 of mine then set bold text color of s to item 4 of mine
+    if cursor color of s is not item 5 of mine then set cursor color of s to item 5 of mine
+  end tell
+end change
 SCRIPT
   ) && { for n in $made; do rm -f "$home/${n//\//-}.terminal"; done; rm -f $home/{previous-profile,previous-startup,made-profiles,unfinished}; print -r -- "Terminal uses the profile \"$now\" again." } ||
   { left=1; print -ru2 -- "Terminal did not go back to its old profile. Try mac/uninstall again, or choose another default in Terminal > Settings > Profiles and remove there: ${(j:, :)${made:#bangla-terminal-*}}" }
