@@ -15,7 +15,7 @@ say() { print -r -- "• $*" }; fail() { print -ru2 -- "✗ $*"; exit 1 }
 [[ -r $new ]] || fail "font/BanglaTerminal-Light.ttf is missing"
 mkdir -p $home $fonts
 
-[[ -e $home/terminal-settings-before.plist ]] || { defaults export com.apple.Terminal $home/terminal-settings-before.plist; say "saved a copy of your Terminal settings in $home" }
+[[ -e $home/terminal-settings-before.plist && -e $home/previous-profile ]] || { defaults export com.apple.Terminal $home/terminal-settings-before.plist; say "saved a copy of your Terminal settings in $home" }
 for f in bangla-shell patch-zsh make-profile.js; do cp $src/$f $home/$f.new; chmod 755 $home/$f.new; mv -f $home/$f.new $home/$f; done
 # A program that runs never looks again for a font whose name it knows. So every version of the font has a name of its own, and a file of that name
 font=$($helper name-of $new) || fail "font/BanglaTerminal-Light.ttf cannot be read"
@@ -36,7 +36,7 @@ saved() { cat $home/$1 2>/dev/null }
 take_in() {
   local file=$home/$copy.terminal windows=() i
   $helper wait-for $font; $helper make $1 $file $font
-  if [[ -n ${3-} ]]; then windows=(${(s:, :)"$(ask 'get id of every window' '')"}); fi
+  if [[ -n ${3-} ]]; then windows=(0 ${(s:, :)"$(ask 'get id of every window' '')"}); fi      # (no window has the number 0: it only says that the list was made)
   print -r -- $2 > $home/unfinished; open -g -a Terminal $file
   for i in {1..50}; do exists $copy && break; sleep 0.2; done; exists $copy || fail "Terminal did not import the profile; open \"$file\" by hand"
   $helper check $copy $font || fail "Terminal did not take over the font; your profiles are as they were, and \"$copy\" can be deleted in Terminal > Settings > Profiles"
@@ -89,20 +89,22 @@ on change(t, theSettings) -- the text size and colours that you have given to th
 end change
 SCRIPT
 }
-if [[ -e $home/unfinished ]]; then name=$(<$home/unfinished); if exists $copy || exists $old; then settle $name $name; fi; rm -f $home/unfinished; fi      # an earlier run was cut off in the middle
-# What mac/uninstall needs to know: your default and startup profile from before, and the profiles that were added. After an earlier run the current ones are ours, and what was there before is already written down
-[[ -e $home/made-profiles || ! -r $home/previous-profile ]] || print -r -- "$(<$home/previous-profile) Bangla" > $home/made-profiles
+if [[ -e $home/unfinished ]]; then name=$(<$home/unfinished); if exists $old; then settle $name $name; elif exists $copy; then ask 'delete settings set theName' $copy; fi; rm -f $home/unfinished; fi      # an earlier run was cut off in the middle. Without $old the copy was not checked yet, or it had failed
+# What mac/uninstall needs to know: your default and startup profile from before, and the profiles that were added. A profile that has the font already, be it ours or a copy that you made of it, stays the one you chose,
+# and what was there before is written down by then
+[[ -e $home/made-profiles ]] || { if [[ -r $home/previous-profile ]]; then print -r -- "$(<$home/previous-profile) Bangla"; fi } > $home/made-profiles
 made=(${(f)"$(saved made-profiles || true)"}); before=$(setting Default); startup=$(setting Startup)
-if (( ${made[(Ie)$before]} )); then before=$(<$home/previous-profile); fi
-if (( ${made[(Ie)$startup]} )); then startup=$(saved previous-startup || print -r -- $before); fi
+name=; first=; ours() { (( ${made[(Ie)$1]} )) || [[ -n $($helper uses $1) ]] }
+if ours $before; then name=$before; before=$(saved previous-profile || print -r -- $before); fi
+if ours $startup; then first=$startup; startup=$(saved previous-startup || print -r -- $before); fi
 print -r -- $before > $home/previous-profile; print -r -- $startup > $home/previous-startup
-name="$before Bangla"; while (( ! ${made[(Ie)$name]} )) && exists $name; do name+=' 2'; done      # a profile of that name that is your own stays as it is
+if [[ -z $name ]]; then name="$before Bangla"; while (( ! ${made[(Ie)$name]} )) && exists $name; do name+=' 2'; done; fi      # a profile of that name that is your own stays as it is
 added=; updated=
 if exists $name; then say "profile \"$name\" is there"
 else (( ${made[(Ie)$name]} )) || print -r -- $name >> $home/made-profiles; take_in $before $name; added=1; say "profile \"$name\" added"; fi
 older=$($helper outdated $font) || fail "your Terminal profiles cannot be read"
 for p in ${(f)older}; do take_in $p $p close; updated=1; say "profile \"$p\" has the new version of the font"; done
-ask 'set default settings to settings set theName' $name; ask 'set startup settings to settings set theName' $name
+ask 'set default settings to settings set theName' $name; ask 'set startup settings to settings set theName' ${first:-$name}
 say "\"$name\" is used for new windows"
 for f in $fonts/BanglaTerminal-Light*.ttf(N); do [[ $f == $fonts/$font.ttf ]] || rm -f $f; done      # earlier versions
 print; if [[ -n $added ]]; then

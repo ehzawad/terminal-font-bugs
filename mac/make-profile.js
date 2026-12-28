@@ -2,6 +2,7 @@
 // make-profile.js name-of FONT.ttf                       prints the name that the font has inside
 // make-profile.js wait-for FONT                          returns as soon as macOS knows a font of that name
 // make-profile.js outdated FONT                          prints your profiles that take Bangla letters from another version of the font
+// make-profile.js uses PROFILE                            prints yes if the profile takes Bangla letters from any version of the font
 // make-profile.js make PROFILE OUT.terminal FONT         copies a profile and changes one thing: Bangla letters come from FONT
 // make-profile.js check PROFILE FONT                     fails if the profile does not take Bangla letters from FONT
 // Your own font stays for everything else, and your profiles are only read.
@@ -28,6 +29,10 @@ const jobs = {
   outdated: name => {
     const all = profiles(), names = all.isNil() ? [] : ObjC.unwrap(all.allKeys).map(ObjC.unwrap);
     return names.filter(n => standIns(fontOf(all.objectForKey(n).objectForKey('Font'))).some(f => ours(f) && f !== name)).sort().join('\n');
+  },
+  uses: name => {
+    const all = profiles(), p = all.isNil() ? all : all.objectForKey(name);
+    return !p.isNil() && standIns(fontOf(p.objectForKey('Font'))).some(ours) ? 'yes' : '';
   },
   make: (source, out, name) => {
     const all = profiles();
