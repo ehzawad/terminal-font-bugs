@@ -8,7 +8,8 @@ Neovim in Ubuntu's terminal, with the word যাচ্ছে selected.
     ubuntu/install                          # asks for your password
     ubuntu/uninstall                        # takes it all away again
 
-Then close all terminal windows and open a new one. There is nothing to set and no font to choose.
+Then close all terminal windows and open a new one. There is nothing to set and no font to choose. All steps from the beginning are in the
+[main README](../README.md#ubuntu).
 
 Ready for Ubuntu 24.04, 26.04 and 26.10, on PCs and on ARM machines. Every terminal that uses Ubuntu's terminal library VTE gets the
 fix. Tested: Ptyxis, GNOME Terminal, GNOME Console, Tilix, Terminator and Xfce Terminal. If you add another terminal later, run
@@ -19,9 +20,9 @@ snap or flatpak, which bring their own library.
 
 A terminal gives every character a fixed number of columns, and programs rely on that to know where the cursor is.
 
-1. **Drawing.** VTE draws every character alone, in the middle of its column. But Bangla letters join: ন্ত is three characters and one
-   shape. So joint letters fell apart into pieces with a hasanta, wide letters such as আ ran into the next one, narrow ones left holes,
-   and the line along the top (মাত্রা) was broken everywhere.
+1. **Drawing.** VTE draws every letter alone, with nothing but its own vowel signs, from the left edge of its column. But Bangla letters
+   join: ন্ত is three characters and one shape. So joint letters fell apart into pieces with a hasanta, wide letters such as আ ran into
+   the next one, narrow ones left holes, and the line along the top (মাত্রা) was broken everywhere.
 2. **Counting.** Neovim 0.11 and newer gives a whole syllable one column, while the terminal and nearly all other programs give each
    letter one. So the cursor and highlights stood in the wrong place and editing left broken lines behind.
 
