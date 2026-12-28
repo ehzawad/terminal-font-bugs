@@ -11,7 +11,8 @@ What `install` changes, all inside your home folder:
 * `~/Library/Fonts/BanglaTerminal-Light-….ttf`. Every version has a name of its own, because a running Terminal never looks again for a font
   it knows; earlier versions are removed
 * a Terminal profile named "<your profile> Bangla", a copy of yours plus the font, used for new windows and at startup. An update keeps
-  what you have changed in it, and also brings the new font to copies you have made of it
+  what you have changed in it, and also brings the new font to copies you have made of it. If one of those copies is your default or
+  startup profile, it stays so
 * `~/.local/share/bangla-terminal/`: the private zsh, a copy of your Terminal settings from before, and the names of the profiles
   that `uninstall` has to bring back or remove
 * a few marked lines in `~/.zshenv` that move new Terminal windows into the private zsh
