@@ -1,0 +1,71 @@
+#!/bin/bash
+# install   real Bangla in the terminals of this machine: in every one that uses VTE (Ptyxis, GNOME Terminal, Tilix, Terminator, Xfce Terminal, ...), in Neovim, zsh and ls.
+#   It puts these files in place, with sudo, and "uninstall" takes them away again:
+#     /usr/local/lib/<machine>/libvte-2.91*.so.0              Ubuntu's terminal library with the Bangla changes. Programs find it before the one in /usr/lib, which stays as it is.
+#     /usr/local/share/bangla-terminal/                       the font; and "after-dpkg", which removes the library above as soon as Ubuntu updates its own
+#     /etc/dpkg/dpkg.cfg.d/bangla-terminal                    lets dpkg, which apt uses, run "after-dpkg"
+#     /usr/local/share/nvim/site/plugin/bangla-terminal.lua   makes Neovim count columns like the terminal; and the same file below ~/.local/share/nvim,
+#                                                             because plugin managers such as lazy.nvim read only that place
+#     ~/.bashrc and ~/.zshrc, if they are there               one more line at the end, which reads "bangla-terminal.sh" in /usr/local/share/bangla-terminal
+set -euo pipefail; umask 022
+here=$(dirname "$(readlink -f "$0")"); share=/usr/local/share/bangla-terminal; work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+user=$(id -un) home=$HOME; if [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ]; then user=$SUDO_USER home=$(getent passwd "$SUDO_USER" | cut -d: -f6); fi
+as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
+as_user() { if [ "$(id -un)" = "$user" ]; then "$@"; else sudo -u "$user" "$@"; fi; }
+put() {                                                      # put FILE PLACE [MODE]: what was there before stays until the new file is complete
+    local new=${2%/*}/.${2##*/}.new; as_root true            # the dot: ldconfig uses every file whose name starts with "lib"; true: no password, no second question
+    if ! as_root install -D -m "${3:-644}" "$1" "$new"; then as_root rm -f "$new"; echo "Could not write $2."; exit 1; fi
+    as_root mv -f "$new" "$2"
+}
+command -v dpkg-query > /dev/null || { echo "This is for Ubuntu."; exit 1; }
+arch=$(dpkg --print-architecture); case $arch in amd64) machine=x86_64-linux-gnu;; arm64) machine=aarch64-linux-gnu;; *) echo "This is for PCs and ARM machines with 64 bits, not for $arch."; exit 1;; esac
+libs=(); declare -A version                                  # Ubuntu has one library for GTK 3 and one for GTK 4, each in its own package
+for p in libvte-2.91-0/libvte-2.91.so.0 libvte-2.91-gtk4-0/libvte-2.91-gtk4.so.0; do
+    v=$(dpkg-query -W -f '${db:Status-Status} ${Version}' "${p%/*}:$arch" 2> /dev/null | sed -n 's/^installed //p') || true
+    if [ -n "$v" ]; then libs+=("${p#*/}"); version[${p#*/}]=$v; fi
+done
+if [ ${#libs[@]} -gt 0 ]; then
+    for l in "${libs[@]}"; do                                # look first, so that nothing is half done
+        f=$here/lib/${version[$l]}_$arch/$l
+        if [ ! -e "$f" ]; then echo "There is no ready library for VTE ${version[$l]} on $arch. Bring Ubuntu up to date (sudo apt upgrade), compile the library with \"$here/build\" and start this again."; exit 1; fi
+        if LC_ALL=C ldd -r "$f" 2>&1 | grep -E 'not found|undefined symbol'; then echo "$f does not fit this system. Compile it with \"$here/build\"."; exit 1; fi
+    done
+    cat > "$work/after-dpkg" <<X
+#!/bin/sh
+# dpkg runs this after every change of packages. When Ubuntu has updated its terminal library, the changed copy goes away:
+# the terminals always start, and they never miss a fix.
+cd $share || exit 0; new=
+for p in libvte-2.91-0/libvte-2.91.so.0 libvte-2.91-gtk4-0/libvte-2.91-gtk4.so.0; do
+    f=/usr/local/lib/$machine/\${p#*/}
+    [ -e "\$f" ] || continue
+    is=\$(dpkg-query -W -f '\${db:Status-Status} \${Version}' "\${p%/*}:$arch" 2> /dev/null)
+    case \$is in "" | "not-installed "* | "config-files "*) is=;; *" \$(cat "\${p#*/}.version" 2> /dev/null)") continue;; esac
+    rm -f "\$f"; ldconfig; [ -z "\$is" ] || new=1
+done
+[ -z "\$new" ] || echo "bangla-terminal: Ubuntu has a new version of its terminal library, so the copy for Bangla was removed. To get it back: ubuntu/build, then ubuntu/install."
+exit 0
+X
+    echo "post-invoke=[ ! -x $share/after-dpkg ] || $share/after-dpkg" > "$work/hook"
+    put "$here/../font/BanglaTerminal-Regular.ttf" $share/BanglaTerminal.ttf
+    put "$work/after-dpkg" $share/after-dpkg 755; put "$work/hook" /etc/dpkg/dpkg.cfg.d/bangla-terminal      # before the library, so that it never stays behind an update
+    for l in "${libs[@]}"; do echo "${version[$l]}" > "$work/version"; put "$work/version" "$share/$l.version"; put "$here/lib/${version[$l]}_$arch/$l" "/usr/local/lib/$machine/$l"; done
+    as_root ldconfig
+    for l in "${libs[@]}"; do
+        found=$(ldconfig -p | awk -v l="$l" '$1 == l && !n++ {print $NF}')
+        if [ "$found" != "/usr/local/lib/$machine/$l" ]; then echo "Programs still find $found first. Taking everything back."; "$here/uninstall"; exit 1; fi
+    done
+    echo "Terminals: done (${libs[*]}). Close all terminal windows and open a new one."
+else
+    echo "Terminals: no terminal here uses VTE, nothing to do. (On a server, what counts is the terminal you sit at.)"
+fi
+put "$here/nvim/bangla-terminal.lua" /usr/local/share/nvim/site/plugin/bangla-terminal.lua
+as_user install -D -m 644 "$here/nvim/bangla-terminal.lua" "$home/.local/share/nvim/site/plugin/bangla-terminal.lua"
+echo "Neovim: done."
+put "$here/shell/bangla-terminal.sh" $share/bangla-terminal.sh
+line="[ ! -r $share/bangla-terminal.sh ] || . $share/bangla-terminal.sh    # Bangla in the terminal, added by ubuntu/install"
+for f in "$home/.bashrc" "$home/.zshrc"; do
+    if [ ! -f "$f" ] || grep -qF $share/bangla-terminal.sh "$f"; then continue; fi
+    if [ -z "$(tail -c 1 "$f")" ]; then end=; else end=$'\n'; fi     # does its last line have an end?
+    as_user sh -c 'printf "%s\n" "$2" >> "$1"' sh "$f" "$end$line" || echo "Could not write $f. Add this line to it yourself: $line"
+done
+echo "bash and zsh: done."

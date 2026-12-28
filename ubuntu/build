@@ -1,0 +1,41 @@
+#!/bin/bash
+# build [--for arm64] [RELEASE...]   compile Ubuntu's own VTE package with the Bangla changes, for these releases (without any: for this machine's).
+#   The result goes to lib/<version of the package>_<architecture>/, where "install" looks for it. All work happens in a Docker
+#   container, nothing gets installed on this machine. Without Docker, "build --here" does it on the machine itself with apt.
+#   "--for arm64" compiles for ARM machines on a PC.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+if [ "${1:-}" = --inside ]; then                             # as root on the Ubuntu that the library is for; writes to $2, owned by $3
+    out=$2 owner=$3 cross=${4:-}; export DEBIAN_FRONTEND=noninteractive; work=$(mktemp -d); cd "$work"; log=$work/log
+    trap 'e=$?; [ $e = 0 ] || { echo "It did not work:"; tail -n 30 "$log"; }; rm -rf "$work"' EXIT
+    apt=(apt-get -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts="$work/sources" -o Dir::State::lists="$work/lists" -o APT::Sandbox::User=root); mkdir -p sources lists/partial
+    sed 's/^Types: .*/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources > sources/ubuntu.sources
+    if [ -n "$cross" ]; then                                 # Ubuntu keeps the packages for other machines on a server of their own
+        sed -i "s/^Suites/Architectures: $(dpkg --print-architecture)\n&/" sources/ubuntu.sources; dpkg --add-architecture "$cross"
+        sed "s/^Suites/Architectures: $cross\n&/; s#^URIs: .*#URIs: http://ports.ubuntu.com/ubuntu-ports/#" /etc/apt/sources.list.d/ubuntu.sources > sources/ports.sources
+    fi
+    echo "Fetching the source package and the build tools ..."
+    ( "${apt[@]}" update; "${apt[@]}" install -y --no-install-recommends dpkg-dev build-essential ${cross:+"crossbuild-essential-$cross"}; "${apt[@]}" build-dep -y --no-install-recommends ${cross:+-a "$cross"} vte2.91; "${apt[@]}" source vte2.91 ) > "$log" 2>&1
+    cd vte2.91-*/; version=$(dpkg-parsechangelog -S Version); upstream=$(echo "$version" | cut -d. -f1,2)
+    patch=$(ls "$here"/vte/vte-*.patch | sort -V | awk -v u="$upstream" -F'vte-|[.]patch' '{split($(NF-1),a,"."); split(u,b,"."); if (a[1]*1000+a[2]<=b[1]*1000+b[2]) p=$0} END{print p}')
+    if [ ! -s "$patch" ]; then echo "there are no changes for VTE $version in $here/vte" > "$log"; exit 1; fi
+    echo "Compiling VTE $version with $(basename "$patch") ..."
+    patch -p1 -F3 < "$patch" > "$log"; cp "$here"/vte/bangla.{cc,hh} src/
+    if [ -n "$cross" ]; then export $(dpkg-architecture -a"$cross" 2> /dev/null); meson env2mfile --cross --debarch "$cross" -o "$work/cross" >> "$log" 2>&1; fi
+    export DEB_BUILD_MAINT_OPTIONS=hardening=+all; for f in CFLAGS CXXFLAGS CPPFLAGS LDFLAGS; do export $f="$(dpkg-buildflags --get $f)"; done; LDFLAGS+=" -Wl,-O1 -Wl,-z,defs"
+    CFLAGS+=" -ffile-prefix-map=$work=."; CXXFLAGS+=" -ffile-prefix-map=$work=."        # so that every build gives the same file
+    meson setup "$work/b" . ${cross:+--cross-file "$work/cross"} --wrap-mode=nodownload --buildtype=plain --prefix=/usr --libdir="lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)" --sysconfdir=/etc --localstatedir=/var \
+        -Dgir=false -Dvapi=false -Ddocs=false -Dglade=false -Dgtk3=true -Dgtk4=true >> "$log" 2>&1
+    ninja -C "$work/b" $(ninja -C "$work/b" -t targets all | sed -nE 's/^(src\/libvte-2.91(-gtk4)?\.so\.[0-9.]+):.*/\1/p' | sort -u) >> "$log" 2>&1
+    dir="$out/${version}_$(dpkg-architecture -qDEB_HOST_ARCH)"; mkdir -p "$dir"
+    for l in libvte-2.91.so.0 libvte-2.91-gtk4.so.0; do
+        grep -q BanglaTerminal.ttf "$work/b/src/$l" || { echo "$l does not have the changes" > "$log"; exit 1; }
+        install -m 644 "$(readlink -f "$work/b/src/$l")" "$dir/$l"; "${cross:+$(dpkg-architecture -qDEB_HOST_GNU_TYPE)-}strip" --strip-unneeded "$dir/$l"
+    done
+    chown -R "$owner" "$dir"; ls -l "$dir"; exit
+fi
+if [ "${1:-}" = --here ]; then if [ "$(id -u)" != 0 ]; then as=sudo; fi; exec ${as:-} "$here/build" --inside "$here/lib" "$(id -u):$(id -g)"; fi
+command -v docker > /dev/null || { echo "Docker is not here. \"$0 --here\" builds on this machine itself; that installs about 300 packages with apt."; exit 1; }
+cross=; if [ "${1:-}" = --for ]; then cross=$2; shift 2; fi
+[ $# -gt 0 ] || set -- "$(. /etc/os-release; echo "$VERSION_ID")"
+for release; do docker run --rm -v "$here":/ubuntu "ubuntu:$release" bash /ubuntu/build --inside /ubuntu/lib "$(id -u):$(id -g)" $cross; done

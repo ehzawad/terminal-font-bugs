@@ -1,0 +1,125 @@
+Two faults in the way bash draws the command line. The command itself is never wrong, only the picture and sometimes the cursor.
+
+1. History search (Ctrl-R) when the line already holds text that is not English, in any script: the search is written over its own prompt,
+   for example "(reverse-i-com': git commit" instead of "(reverse-i-search)`com': git commit". One place counts bytes where it must
+   count columns; "== 0" was missing there.
+2. Signs that take no column, for example the Bangla ু and ্: when a line changes in the middle, some of them get lost or stay on the wrong
+   letter. A history search does this too, also on an empty line, when it goes from one command to the next. The changes keep every
+   sign together with the letter before it.
+
+Lines without such signs are drawn exactly as before, apart from the search of point 1.
+Made for Ubuntu 24.04, source package bash-5.2.21. How to use it:
+  apt-get source bash; cd bash-5.2.21; patch -p1 < bash-5.2.21-bangla.patch; ./configure --enable-largefile --without-bash-malloc; make
+The new program is the file "bash" in this directory. Start it from the terminal's profile; do not replace /bin/bash with it.
+
+--- a/lib/readline/display.c
++++ b/lib/readline/display.c
+@@ -1159,6 +1159,15 @@
+ 		}
+ 	      for (i = in; i < in+wc_bytes; i++)
+ 		invis_addc (&out, rl_line_buffer[i], cur_face);
++	      /* A zero-width character belongs to the character before it, also
++		 when that one has just filled the screen line. */
++	      if (wc_width == 0 && lpos == 0 && in > 0 && rl_line_buffer[in-1] != '\n' &&
++		    newlines > prompt_last_screen_line && inv_lbreaks[newlines] == out - wc_bytes)
++		{
++		  if (cpos_buffer_position == inv_lbreaks[newlines])
++		    cpos_buffer_position = out;
++		  inv_lbreaks[newlines] = out;
++		}
+ 	      for (i = 0; i < wc_width; i++)
+ 		CHECK_LPOS();
+ 	    }
+@@ -1631,6 +1640,28 @@
+ 
+ #define ADJUST_CPOS(x) do { _rl_last_c_pos -= (x) ; cpos_adjusted = 1; } while (0)
+ 
++#if defined (HANDLE_MULTIBYTE)
++/* Number of bytes at S, but not more than MAX, taken by zero-width characters.
++   They are drawn in the same cell as the character before them. */
++static int
++zero_width_bytes (const char *s, int max)
++{
++  mbstate_t ps;
++  WCHAR_T wc;
++  size_t ret;
++  int n;
++
++  memset (&ps, 0, sizeof (mbstate_t));
++  for (n = 0; n < max && s[n]; n += ret)
++    {
++      ret = MBRTOWC (&wc, s + n, max - n, &ps);
++      if (MB_INVALIDCH (ret) || MB_NULLWCH (ret) || IS_COMBINING_CHAR (wc) == 0)
++	break;
++    }
++  return n;
++}
++#endif
++
+ /* PWP: update_line() is based on finding the middle difference of each
+    line on the screen; vis:
+ 
+@@ -1776,6 +1807,13 @@
+ 		  oldbytes += ret;
+ 		}
+ 	    }
++	  /* 4a. Zero-width characters go with the character before them: write
++	     the new ones, and the old ones disappear from the screen. */
++	  if (newwidth > 0 && newwidth == oldwidth)
++	    {
++	      newbytes += zero_width_bytes (new+newbytes, nmax-newbytes);
++	      oldbytes += zero_width_bytes (old+oldbytes, omax-oldbytes);
++	    }
+ 	  /* 5. write the first newbytes of new, which takes newwidth.  This is
+ 	     where the screen wrapping takes place, and we are now writing
+ 	     characters onto the new line. We need to fix up old so it
+@@ -1886,7 +1924,7 @@
+       if (bytes_to_insert > 0)
+ 	{
+ 	  puts_face (new+local_prompt_len, nfdf+local_prompt_len, bytes_to_insert);
+-	  if (mb_cur_max > 1 && rl_byte_oriented)
++	  if (mb_cur_max > 1 && rl_byte_oriented == 0)
+ 	    _rl_last_c_pos += _rl_col_width (new, local_prompt_len, ne-new, 1);
+ 	  else
+ 	    _rl_last_c_pos += bytes_to_insert;
+@@ -1973,15 +2011,11 @@
+ #if defined (HANDLE_MULTIBYTE)
+   if (mb_cur_max > 1 && rl_byte_oriented == 0 && _rl_utf8locale)
+     {
+-      WCHAR_T wc;
+-      mbstate_t ps = { 0 };
+-      int t;
+-
+-      /* If the first character in the difference is a zero-width character,
+-	 assume it's a combining character and back one up so the two base
+-	 characters no longer compare equivalently. */
+-      t = MBRTOWC (&wc, ofd, mb_cur_max, &ps);
+-      if (t > 0 && UNICODE_COMBINING_CHAR (wc) && WCWIDTH (wc) == 0)
++      /* If the first character in the difference is a zero-width character in
++	 one of the two lines, back up to the character it is combined with, so
++	 the two base characters no longer compare equivalently. */
++      while (ofd > old && nfd > new &&
++	     (zero_width_bytes (ofd, oe - ofd) > 0 || zero_width_bytes (nfd, ne - nfd) > 0))
+ 	{
+ 	  old_offset = _rl_find_prev_mbchar (old, ofd - old, MB_FIND_ANY);
+ 	  new_offset = _rl_find_prev_mbchar (new, nfd - new, MB_FIND_ANY);
+@@ -2075,6 +2109,19 @@
+       nlsf = new_face + (nls - new);
+     }
+ 
++#if defined (HANDLE_MULTIBYTE)
++  /* The text that stays on the screen must not begin with zero-width
++     characters: writing the character before them removes them. */
++  if (mb_cur_max > 1 && rl_byte_oriented == 0 && ols < oe && nls < ne)
++    {
++      temp = zero_width_bytes (ols, oe - ols);
++      ols += temp;
++      olsf += temp;
++      nls += temp;
++      nlsf += temp;
++    }
++#endif
++
+   /* count of invisible characters in the current invisible line. */
+   current_invis_chars = W_OFFSET (current_line, wrap_offset);
+   if (_rl_last_v_pos != current_line)

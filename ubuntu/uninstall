@@ -1,0 +1,19 @@
+#!/bin/bash
+# uninstall   take away what "install" has put in place; the terminals use Ubuntu's own library again
+set -eu
+if [ "$(id -u)" != 0 ]; then exec sudo bash "$(readlink -f "$0")" "$HOME"; fi
+if [ $# = 0 ] && [ -n "${SUDO_USER:-}" ]; then home=$(getent passwd "$SUDO_USER" | cut -d: -f6); else home=${1:-$HOME}; fi
+share=/usr/local/share/bangla-terminal
+for l in libvte-2.91.so.0 libvte-2.91-gtk4.so.0; do for f in /usr/local/lib/*/"$l"; do if [ -e "$f" ] && { [ -e "$share/$l.version" ] || grep -q BanglaTerminal.ttf "$f"; }; then rm -f "$f"; fi; done; done
+rm -f /etc/dpkg/dpkg.cfg.d/bangla-terminal; rm -rf $share
+rm -f /usr/local/lib/*/.libvte-2.91*.so.0.new /etc/dpkg/dpkg.cfg.d/.bangla-terminal.new    # of an "install" that was stopped
+for n in /usr/local/share/nvim "$home/.local/share/nvim"; do
+    rm -f "$n/site/plugin/bangla-terminal.lua" "$n/site/plugin/.bangla-terminal.lua.new"
+    for d in "$n/site/plugin" "$n/site" "$n"; do if [ -d "$d" ] && [ ! -L "$d" ]; then rmdir --ignore-fail-on-non-empty "$d"; fi; done
+done
+for d in /usr/local/lib/*-linux-gnu*; do if [ -d "$d" ] && [ ! -L "$d" ]; then rmdir --ignore-fail-on-non-empty "$d"; fi; done
+for f in "$home/.bashrc" "$home/.zshrc"; do
+    if [ -f "$f" ] && grep -qF $share/bangla-terminal.sh "$f"; then sed -i --follow-symlinks "\\|$share/bangla-terminal.sh|d" "$f" || echo "Please take the line with \"bangla-terminal\" out of $f."; fi
+done
+ldconfig
+echo "Removed. Close all terminal windows and open a new one."

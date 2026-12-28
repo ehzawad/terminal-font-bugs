@@ -1,0 +1,72 @@
+#!/bin/bash
+# install_test steps|trouble   (as root, in a container that has a VTE terminal; "run" starts it)
+#   steps: install, an update by Ubuntu, install again, uninstall; every step must leave a terminal that starts
+#   trouble: stopped in the middle, a full disk, a strict umask, a long list of libraries, other ways to call it
+set -u; here=$(cd "$(dirname "$0")/.." && pwd); fail=0; user=u; share=/usr/local/share/bangla-terminal
+is() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "WRONG $1: $2, should be $3"; fail=1; fi; }
+if [ -x /usr/bin/ptyxis ]; then app=/usr/bin/ptyxis l=libvte-2.91-gtk4.so.0 p=libvte-2.91-gtk4-0 start="ptyxis -s --new-window"; else app=/usr/libexec/gnome-terminal-server l=libvte-2.91.so.0 p=libvte-2.91-0 start="/usr/libexec/gnome-terminal-server & sleep 1; gnome-terminal"; fi
+lib() { runuser -u $user -- ldd "$app" | awk -v l="$l" '$1 == l {print $3}'; }                    # the library that the terminal program loads
+starts() { [ "$(runuser -u $user -- env -i HOME=/home/$user LANG=C.UTF-8 PATH="$PATH" GDK_BACKEND=x11 xvfb-run -a -s "-screen 0 800x600x24" dbus-run-session -- bash -c "$start & sleep 3; xwininfo -root -tree | grep -c '[0-9]x[0-9].*+.*+' ; kill %1" 2> /dev/null | tail -1)" -gt 0 ] && echo starts; }
+files() { find /etc /usr /home/$user/.local/share/nvim /home/$user/.bashrc /home/$user/.zshrc -xdev ! -name 'ld.so.cache' ! -path '*/__pycache__*' \( -type d -printf '%p %y %m %u\n' -o -printf '%p %y %m %u %s\n' \) 2> /dev/null | sort; }
+as_u() { runuser -u $user -- env -i HOME=/home/$user USER=$user LANG=C.UTF-8 PATH="${P:-}$PATH" "$@" > "$work/log" 2>&1; }
+standin() { mkdir -p "$work/bin"; rm -f "$work"/bin/*; if [ -n "${1:-}" ]; then printf '#!/bin/bash\n%s\n' "$2" > "$work/bin/$1"; chmod 755 "$work/bin/$1"; fi; }      # a program that is found before the real one, also by sudo
+echo "$user ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/test; work=$(mktemp -d); chmod 777 "$work"; standin; printf 'Defaults secure_path="%s/bin:%s"\n' "$work" "$PATH" >> /etc/sudoers.d/test
+ours=/usr/local/lib/$(basename "$(ls -d /usr/lib/*-linux-gnu | head -1)")/$l; system=$(lib); old=$(dpkg-query -W -f '${Version}' $p)
+
+ask() { runuser -u $user -- env -i HOME=/home/$user TERM=xterm LANG=C.UTF-8 PATH="$PATH" "$1" -ic "$2" 2> /dev/null; }          # what an interactive shell answers
+echo '# settings of the user' > /home/$user/.zshrc; chown $user: /home/$user/.zshrc; chmod 640 /home/$user/.zshrc
+echo "$app, VTE $old"; files > "$work/before"
+
+if [ "$1" = steps ]; then
+as_u "$here/install"; is "install succeeds" $? 0; is "the terminal uses the changed library" "$(lib)" "$ours"; is "the terminal" "$(starts)" starts
+if command -v nvim > /dev/null; then
+    for a in "" --clean "-u /tmp/reset.lua"; do                  # reset.lua: what the plugin manager lazy.nvim does to the search path
+        echo 'local d = vim.fn.stdpath("data") .. "/site"; vim.opt.rtp = { vim.fn.stdpath("config"), d, vim.env.VIMRUNTIME }; vim.go.loadplugins = false; for _, f in ipairs(vim.fn.glob(d .. "/plugin/*.lua", true, true)) do vim.cmd.source(f) end' > /tmp/reset.lua
+        is "Neovim ${a:-as usual} reads its file" "$(runuser -u $user -- env HOME=/home/$user nvim $a --headless +'echo vim.g.loaded_bangla_terminal' +'echo get(g:, "loaded_bangla_terminal", 0)' +q 2>&1 | tr -d '\r\n' | grep -oE '(v:true|true|1)$' | sed 's/v:true\|1/true/')" true
+    done
+fi
+as_u "$here/install"; is "installing twice succeeds" $? 0; is "lines for the shells" "$(grep -c bangla-terminal.sh /home/$user/.bashrc /home/$user/.zshrc | tr '\n' ' ')" "/home/$user/.bashrc:1 /home/$user/.zshrc:1 "
+is "zsh shows signs" "$(ask zsh 'print $options[combiningchars]')" on
+if command -v gnuls > /dev/null; then for s in bash zsh; do is "ls in $s" "$(ask $s 'alias ls' | sed 's/^alias //')" "$([ $s = bash ] && echo "ls='gnuls --color=auto'" || echo ls=gnuls)"; done; fi
+# Ubuntu publishes a new version: the same packages with a higher number
+cd "$work"; mkdir old new; packages=$(dpkg-query -W -f '${db:Status-Status} ${source:Package} ${Package}\n' | sed -n 's/^installed vte2.91 //p'); apt-get update -qq > /dev/null 2>&1
+for q in $packages; do ( cd old; apt-get download -qq "$q=$old" > /dev/null 2>&1; dpkg-deb -R "$q"_*.deb "$work/tree"; sed -i "s/^Version: .*/Version: ${old}ubuntu99/; s/= $old)/= ${old}ubuntu99)/" "$work/tree/DEBIAN/control"; dpkg-deb -b "$work/tree" "$work/new/$q.deb" > /dev/null; rm -rf "$work/tree" ); done; chmod -R a+rX old new
+is "packages to test with" "$(ls old new | grep -c deb)" $((2 * $(wc -w <<< "$packages")))
+for how in "apt-get install -y --no-install-recommends --allow-downgrades" "dpkg -i"; do
+    $how "$work"/old/*.deb > "$work/apt" 2>&1; is "$how of the version that is there succeeds" $? 0; is "and changes nothing" "$(lib)" "$ours"
+    $how "$work"/new/*.deb > "$work/apt" 2>&1; is "$how of the update succeeds" $? 0; is "after it the terminal uses Ubuntu's library" "$(lib)" "$system"; is "times it says so" "$(grep -c '^bangla-terminal: Ubuntu has a new version' "$work/apt")" 1; is "the terminal" "$(starts)" starts
+    as_u "$here/install"; is "install for an unknown version stops" $? 1; is "and leaves Ubuntu's library in use" "$(lib)" "$system"
+    apt-get install -y --allow-downgrades "$work"/old/*.deb > /dev/null 2>&1; as_u "$here/install"; is "install after that succeeds" $? 0; is "the terminal uses the changed library" "$(lib)" "$ours"
+done
+as_u "$here/uninstall"; is "uninstall succeeds" $? 0; is "the terminal uses Ubuntu's library" "$(lib)" "$system"; files > "$work/after"; is "files that differ from before" "$(diff "$work/before" "$work/after" | grep -vE '^[0-9,]+[acd][0-9,]+$' | head -5)" ""
+as_u "$here/uninstall"; is "uninstalling twice succeeds" $? 0
+else
+# stopped before each step, and then any other package runs ldconfig: after an update by Ubuntu the terminal must use the new library, and "uninstall" must leave nothing
+for n in $(seq 1 30); do
+    echo 0 > "$work/n"; chmod 666 "$work/n"; standin mv 'n=$(($(cat '"$work"'/n)+1)); echo $n > '"$work"'/n; if [ $n = '$n' ]; then pkill -KILL -f ubuntu/install; exit 1; fi; exec /usr/bin/mv "$@"'
+    as_u "$here/install"; e=$?; standin; [ $e = 0 ] && break
+    ldconfig; for f in $share/*.version; do [ ! -e "$f" ] || echo "an older one" > "$f"; done; sh -c "$(sed -n 's/^post-invoke=//p' /etc/dpkg/dpkg.cfg.d/bangla-terminal 2> /dev/null)" > /dev/null; ldconfig
+    [ "$(lib)" = "$system" ] || is "stopped before step $n, then an update: the library" "$(lib)" "$system"
+    as_u "$here/uninstall"; [ "$(lib)" = "$system" ] || is "stopped before step $n, then uninstall: the library" "$(lib)" "$system"
+    left=$(find /usr/local /etc/dpkg "/home/$user/.local/share/nvim" -name '*libvte*' -o -name '*angla*' 2> /dev/null; grep -l angla /home/$user/.bashrc /home/$user/.zshrc); [ -z "$left" ] || is "stopped before step $n, then uninstall: files left" "$left" ""
+done
+is "stopped before each of $((n-1)) steps" "$([ "$n" -gt 5 ] && [ "$n" -lt 30 ] && echo yes)" yes
+# no password: one question, not another one for cleaning up
+standin sudo 'echo x >> '"$work"'/asked; exit 1'; rm -f "$work/asked"; chmod 777 "$work"; P=$work/bin: as_u "$here/install"; is "install without the password stops" $? 1; standin; is "times it asks" "$(wc -l < "$work/asked")" 1
+# a full disk: what was there stays whole
+as_u "$here/install"; sum=$(cat "$ours" $share/BanglaTerminal.ttf | sha256sum); standin install 'for a; do :; done; case $a in *.so.0.new|*.ttf.new) /usr/bin/install "$@"; truncate -s 90000 "$a"; echo "No space left on device" >&2; exit 1;; esac; exec /usr/bin/install "$@"'
+as_u "$here/install"; is "install on a full disk stops" $? 1; standin; is "the files from before are whole" "$(cat "$ours" $share/BanglaTerminal.ttf | sha256sum)" "$sum"; is "half files left" "$(find /usr/local -name '*.new')" ""
+printf 'cut off' > "$ours"; as_u "$here/uninstall"; is "uninstall takes a damaged library away" "$([ -e "$ours" ] && echo there)" ""
+# a strict umask, a very long list of libraries, other ways to call it
+runuser -u $user -- env HOME=/home/$user bash -c "umask 077; '$here/install'" > "$work/log" 2>&1; is "install with umask 077 succeeds" $? 0; is "the terminal uses the changed library" "$(lib)" "$ours"; is "unreadable files" "$(runuser -u $user -- find /usr/local /etc/dpkg ! -readable 2>&1)" ""; as_u "$here/uninstall"
+standin ldconfig '/sbin/ldconfig "$@"; if [ "$1" = -p ]; then for ((i=0;i<20000;i++)); do echo "	libnone$i.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libnone$i.so.1"; done; fi'; P=$work/bin: as_u "$here/install"; is "install with 20,000 other libraries succeeds" $? 0; standin; as_u "$here/uninstall"
+ln -s "$here/install" "$work/link"; as_u "$work/link"; is "install through a link succeeds" $? 0; as_u "$here/uninstall"; cp -r "$here/.." "$work/it's a \$HOME" 2> /dev/null; as_u bash -c "cd '$work' && export CDPATH=. && \"it's a \\\$HOME/ubuntu/install\""; is "install from a folder with a strange name succeeds" $? 0; as_u "$here/uninstall"
+SUDO_USER=$user "$here/install" > "$work/log" 2>&1; is "install started with sudo succeeds" $? 0; is "Neovim's file belongs to the user" "$(stat -c %U /home/$user/.local/share/nvim/site/plugin/bangla-terminal.lua)" $user; SUDO_USER=$user "$here/uninstall" > "$work/log" 2>&1
+# settings that are a link, that nobody may write, or whose last line has no end
+cd /home/$user; cp -p .bashrc .zshrc "$work"; mv .bashrc dotfiles; ln -s dotfiles .bashrc; printf 'alias ls="ls -h"' >> dotfiles; cp dotfiles "$work/dotfiles"; as_u "$here/install"; is "install with such settings succeeds" $? 0; is "the link" "$(readlink .bashrc)" dotfiles
+command -v gnuls > /dev/null && is "ls keeps its options" "$(ask bash 'alias ls')" "alias ls='gnuls -h'"; as_u "$here/uninstall"; is "the link after uninstall" "$(readlink .bashrc)" dotfiles; is "its text" "$(cat dotfiles)" "$(cat "$work/dotfiles")"
+chown root: dotfiles; as_u "$here/install"; is "install with settings that the user cannot change succeeds" $? 0; is "and says what to do" "$(grep -c '^Could not write' "$work/log")" 1; is "the settings" "$(cat dotfiles)" "$(cat "$work/dotfiles")"; as_u "$here/uninstall"
+rm -f .bashrc dotfiles .zshrc; as_u "$here/install"; is "install without settings succeeds" $? 0; is "new files" "$(ls -A | grep -c 'shrc$')" 0; as_u "$here/uninstall"; cp -p "$work/.bashrc" "$work/.zshrc" .; cd /
+files > "$work/after"; is "files that differ from before" "$(diff "$work/before" "$work/after" | grep -vE '^[0-9,]+[acd][0-9,]+$' | head -5)" ""
+fi
+rm -rf "$work"; [ $fail = 0 ] && echo "ALL PASS"; exit $fail

@@ -1,0 +1,26 @@
+#!/bin/bash
+# run [RELEASE...]   all tests for these Ubuntu releases (without any: those that ../lib has libraries for), each in a container of its own (Docker); nothing on this machine changes.
+#   Logs and pictures go to out/. AT_ONCE says how many tests may run at the same time (4), PARTS which ones run, for example PARTS="install desktop".
+here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../.." && pwd); [ $# -gt 0 ] || set -- 24.04 26.04 26.10
+arch=$(docker version -f '{{.Server.Arch}}'); fail=0; jobs=()
+for r; do echo "Ubuntu $r: preparing the test machine ..."; docker build -q --build-arg REL="$r" -t "bangla-terminal-test:$r" "$here" > /dev/null || exit 1; mkdir -p "$here/out/$r"; done
+add() { [[ " ${PARTS:-$2} " == *" $2 "* ]] && jobs+=("$1|$2|$3|$4"); }                # release, part, name, command inside
+for r; do
+    for t in steps trouble; do add "$r" install "install-$t" "/repo/ubuntu/tests/install_test $t"; done
+    add "$r" unchanged unchanged "runuser -u u -- /repo/ubuntu/tests/unchanged /tmp/pictures; e=\$?; cp -r /tmp/pictures /out/unchanged; exit \$e"
+    add "$r" redraw redraw-cases "runuser -u u -- /repo/ubuntu/tests/redraw 20 /tmp/pictures 0; e=\$?; cp -r /tmp/pictures /out/redraw-cases; exit \$e"
+    add "$r" redraw redraw-random "runuser -u u -- /repo/ubuntu/tests/redraw 25 /tmp/pictures 1 2; e=\$?; cp -r /tmp/pictures /out/redraw-random; exit \$e"
+    add "$r" fuzz fuzz "runuser -u u -- /repo/ubuntu/tests/fuzz 20"
+    add "$r" nvim nvim "runuser -u u -- env PYTHONDONTWRITEBYTECODE=1 python3 /repo/ubuntu/tests/nvim_test.py --file /repo/ubuntu/nvim/bangla-terminal.lua --words /repo/tests/words.txt"
+    add "$r" programs programs "/repo/ubuntu/tests/programs 800 1"
+    for s in 1.25 2; do add "$r" desktop "gnome-terminal-$s" "/repo/ubuntu/tests/desktop gnome-terminal $s '' /out/desktop"; done
+    if [ "$r" != 24.04 ]; then add "$r" desktop ptyxis-1.25-vulkan "/repo/ubuntu/tests/desktop ptyxis 1.25 vulkan /out/desktop"; add "$r" desktop ptyxis-2-gl "/repo/ubuntu/tests/desktop ptyxis 2 gl /out/desktop"; fi
+done
+one() {
+    IFS='|' read -r r part name command <<< "$1"; log=$here/out/$r/$name.log; start=$SECONDS
+    docker run --rm --cpus 4 --memory 6g -v "$repo:/repo:ro" -v "$here/out/$r:/out" -e OWNER="$(id -u):$(id -g)" "bangla-terminal-test:$r" bash -c "($command); e=\$?; chown -R \$OWNER /out; exit \$e" > "$log" 2>&1
+    if [ $? = 0 ]; then echo "ok      $r $name ($((SECONDS-start)) s)"; else echo "FAILED  $r $name, see $log"; grep -aE 'WRONG|FAIL|DIFFERENT|Error' "$log" | head -5 | cut -c1-300 | sed 's/^/            /'; return 1; fi
+}
+export here repo; export -f one
+echo "Running ${#jobs[@]} tests ..."; printf '%s\0' "${jobs[@]}" | xargs -0 -P "${AT_ONCE:-4}" -I{} bash -c 'one "$1"' x {} || fail=1
+[ $fail = 0 ] && echo "ALL PASS"; exit $fail

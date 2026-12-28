@@ -1,0 +1,20 @@
+#!/bin/bash
+# picture OUT.png   (in the test machine, as a normal user) draws docs/ubuntu-before-after.png: the same text with one word selected in Neovim, first with everything as Ubuntu ships it, then with the changes
+here=$(cd "$(dirname "$0")" && pwd); out=$1; work=$(mktemp -d); export BANGLA_TERMINAL_FONT=$here/../../font/BanglaTerminal-Regular.ttf GDK_SCALE=2
+printf 'আমার সোনার বাংলা, আমি তোমায় ভালোবাসি।\nরক্ত দিয়ে কেনা স্বাধীনতা, মুক্তিযুদ্ধের ইতিহাস\nকেকে কোথায় যাচ্ছে? তোমার ফোনটা দাও তো!\nস্ত্রী ক্ষমা রাষ্ট্র, কেমন আছেন? কে কি না\ngit commit -m "বাংলা ফন্ট ঠিক করা হলো" && git push\n' > "$work/a.txt"
+cat > "$work/job.json" <<J
+{"argv": ["nvim", "-n", "-c", "set laststatus=0 noruler noshowcmd noshowmode shortmess+=F | hi Normal ctermbg=NONE guibg=NONE | hi Visual gui=NONE guibg=#7a6a2a guifg=NONE", "$work/a.txt"],
+ "steps": [{"wait": 1.2}, {"keys": "3G0wwve"}, {"wait": 0.8}, {"shot": "p"}]}
+J
+lib=$here/../lib/$(dpkg-query -W -f '${Version}_${Architecture}' libvte-2.91-gtk4-0); one() { xvfb-run -a -s "-screen 0 2400x900x24" dbus-run-session -- python3 "$here/window.py" --gtk 4 --dark --font "Ubuntu Sans Mono 13" --cols 50 --rows 6 "$@" 2> /dev/null; }
+one --out "$work/before" "$work/job.json"; mkdir -p ~/.local/share/nvim/site/plugin; cp "$here/../nvim/bangla-terminal.lua" ~/.local/share/nvim/site/plugin/; one --lib "$lib" --out "$work/after" "$work/job.json"
+python3 - "$work" "$out" <<'P'
+import sys
+from PIL import Image,ImageDraw,ImageFont
+w,out=sys.argv[1:]; a,b=(Image.open(w+'/%s/p.png'%n).convert('RGB') for n in('before','after')); f=ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf',30); M,L=28,58
+ground=a.getpixel((a.width-3,a.height-3)); c=Image.new('RGB',(a.width+4*M,2*(a.height+2*M+L)+M),'#373b45'); d=ImageDraw.Draw(c)
+for i,(p,t,k) in enumerate(((a,'Before','#ff8f85'),(b,'After','#8fe39a'))):
+    y=i*(a.height+2*M+L); d.text((M,y+10),t,k,font=f); d.rectangle((M,y+L,M+a.width+2*M-1,y+L+a.height+2*M-1),ground); c.paste(p,(2*M,y+L+M))
+c.save(out,optimize=True)
+P
+rm -rf "$work"

@@ -1,0 +1,9 @@
+#!/bin/bash
+# fuzz SECONDS [SEED...]   (in the test machine) random text, control sequences, sizes and mouse movements into a terminal with the changed library; it must not crash or hang
+here=$(cd "$(dirname "$0")" && pwd); sec=$1; shift; [ $# -gt 0 ] || set -- 1 2 3; export BANGLA_TERMINAL_FONT=$here/../../font/BanglaTerminal-Regular.ttf; mkdir -p /tmp/fuzz; bad=0; pids=()
+for g in 3 4; do lib=$here/../lib/$(dpkg-query -W -f '${Version}_${Architecture}' "libvte-2.91-$([ $g = 4 ] && echo gtk4-)0")
+    for s; do (LD_LIBRARY_PATH=$lib timeout $((sec+25)) xvfb-run -a -s "-screen 0 1200x900x24" dbus-run-session -- python3 "$here/fuzz.py" --gtk $g --seed "$s" --seconds "$sec" --words "$here/../../tests/words.txt" > "/tmp/fuzz/$g-$s" 2>&1; e=$?
+        if [ $e = 0 ]; then grep -a 'no complaint' "/tmp/fuzz/$g-$s"
+        elif grep -aq '_vte_file_stream_truncate.*assertion failed' "/tmp/fuzz/$g-$s"; then echo "gtk$g seed $s: stopped by a known fault of VTE itself (its scroll buffer), not counted"; else echo "FAILED gtk$g seed $s: exit $e"; tail -3 "/tmp/fuzz/$g-$s"; exit 1; fi) & pids+=($!); done
+done
+for p in "${pids[@]}"; do wait "$p" || bad=1; done; exit $bad

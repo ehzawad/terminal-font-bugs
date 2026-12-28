@@ -1,0 +1,11 @@
+#!/bin/bash
+# programs COMPARISONS SEED   (as root in the test machine) after "install": random edits of Bangla text in zsh, vim and nano, searches in the history of zsh, and lists of
+#   Bangla file names; the screen has to show what the program holds
+here=$(cd "$(dirname "$0")" && pwd); [ -e /.dockerenv ] || { echo "Only for the test machine: this installs things."; exit 1; }
+echo 'u ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/test; as_u() { runuser -u u -- env -i HOME=/home/u USER=u LANG=C.UTF-8 PATH="$PATH" PYTHONDONTWRITEBYTECODE=1 "$@"; }
+as_u bash -c 'echo "alias ls=\"ls --color=auto\"" > ~/.zshrc'; as_u "$here/../install" > /tmp/log 2>&1 || { cat /tmp/log; exit 1; }
+nano --help | grep -q solosidescroll && side=-1 || side=         # nano 9 can move all lines sideways together; the test knows the older way
+n=0; t() { as_u env "$@" & n=$((n+1)); }
+for k in zsh vim; do t python3 "$here/edit_fuzz.py" $k "$1" "$2"; done; t EXTRA=$side python3 "$here/edit_fuzz.py" nano "$1" "$2"; t python3 "$here/ls_test.py"
+for how in COLS=80 COLS=50 VI=1 LONG=1; do t $how python3 "$here/search_test.py" zsh; done
+fail=0; for ((i=0;i<n;i++)); do wait -n || fail=1; done; if [ $fail = 0 ]; then echo "ALL PASS"; else echo "WRONG see above"; fi; exit $fail

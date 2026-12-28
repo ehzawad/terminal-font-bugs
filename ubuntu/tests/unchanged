@@ -1,0 +1,17 @@
+#!/bin/bash
+# unchanged OUT   (in the test machine) what is not Bangla has to look exactly as with Ubuntu's own library: 13 pictures of other scripts, emoji, lines, colours and cursors, in GTK 3 and GTK 4
+here=$(cd "$(dirname "$0")" && pwd); out=$1; mkdir -p "$out"; export BANGLA_TERMINAL_FONT=$here/../../font/BanglaTerminal-Regular.ttf
+for g in 3 4; do
+    lib=$here/../lib/$(dpkg-query -W -f '${Version}_${Architecture}' "libvte-2.91-$([ $g = 4 ] && echo gtk4-)0")
+    for l in ubuntu "$lib"; do (n=changed; opt=(--lib "$l"); if [ "$l" = ubuntu ]; then n=ubuntu; opt=(); fi
+        xvfb-run -a -s "-screen 0 1800x1200x24" dbus-run-session -- python3 "$here/window.py" --gtk $g "${opt[@]}" --out "$out/$n-$g" "$here/unchanged.json" 2> "$out/$n-$g.log" || { echo "FAILED $n gtk$g"; tail -3 "$out/$n-$g.log"; }) & done
+done; wait
+python3 - "$out" <<'P'
+import sys,glob
+from PIL import Image,ImageChops
+bad=n=0
+for a in sorted(glob.glob(sys.argv[1]+'/ubuntu-*/*.png')):
+    x,y=(Image.open(p).convert('RGB') for p in (a,a.replace('/ubuntu-','/changed-'))); n+=1
+    if x.size!=y.size or ImageChops.difference(x,y).getbbox(): bad+=1; print('DIFFERENT',a)
+print(n,'pictures,',bad,'different'); sys.exit(bad>0 or n!=26)
+P

@@ -1,0 +1,28 @@
+#!/bin/bash
+# desktop APP SCALE [RENDERER] [OUT]   (as root in the test machine) install the library, open a real terminal on a Wayland desktop without a screen, and edit Bangla text in Vim and in Neovim
+#   with a keyboard. Right is what the two editors have written to the file; the pictures are for looking at. APP = ptyxis, gnome-terminal; RENDERER = vulkan, gl, cairo (GTK 4 only)
+here=$(cd "$(dirname "$0")" && pwd)
+text='আমি বাংলাদেশের স্বাধীনতা দেখেছি, আর তুমি?\nরাষ্ট্রপতি স্ত্রীকে বললেন। কে আজ সবার আগে?\nকর্তৃপক্ষ ১২৩৪। সূক্ষ্ম লক্ষ্মী উজ্জ্বল\nLatin words আর বাংলা mixed (শুরু) "শেষ" in one line\n'
+if [ "$1" = --steps ]; then                                  # inside the desktop, as a normal user
+    app=$2; cd ~; printf 'export PS1="$ "\n' > rc; dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR GDK_BACKEND LIBGL_ALWAYS_SOFTWARE
+    case $app in ptyxis) ptyxis -s --new-window -d ~ -- bash --rcfile ~/rc;; gnome-terminal) gnome-terminal --maximize -- bash --rcfile ~/rc;; *) $app -x bash --rcfile ~/rc;; esac > /tmp/o/log 2>&1 &
+    for ((i=0;i<20;i++)); do swaymsg -t get_tree | grep -q '"shell": "xdg_shell"' && break; sleep .5; done; sleep 2.5
+    t() { wtype -s 350 -d 12 "$1"; }; k() { wtype -s 350 -k "$1" -s 150; }        # a new keyboard needs a moment before its first key counts, and Escape must not arrive together with the news that the keyboard is gone
+    for e in vim nvim; do
+        printf "$text" > a.txt; t "clear; $e a.txt"; k Return; sleep 1.5; t 'jwwve'; sleep .5; grim /tmp/o/$e-select.png
+        k Escape; t 'A বাংলা ভাষা'; sleep .5; k Escape; t 'gg0wi'; t 'সুন্দর '; k Escape; sleep .4; grim /tmp/o/$e-insert.png; t ':wq'; k Return; sleep .7
+        if printf "$text" | sed -e '2s/$/ বাংলা ভাষা/' -e '1s/ / সুন্দর /' | cmp -s - a.txt; then echo "ok    $e"; else echo "WRONG $e saved: $(cat a.txt)"; fi >> /tmp/o/result
+    done
+    grep -hoE "/usr.*libvte-2.91[^ ]*" /proc/[0-9]*/maps 2> /dev/null | sort -u | sed 's/^/uses  /' >> /tmp/o/result; swaymsg exit; exit
+fi
+[ -e /.dockerenv ] || { echo "Only for the test machine: this installs things."; exit 1; }
+vim --version | grep -q '^VIM - ' && nvim --version | grep -q '^NVIM ' || { echo "WRONG the commands vim and nvim do not start Vim and Neovim"; exit 1; }
+app=$1 scale=$2 renderer=${3:-} out=${4:-}; "$here/../install" > /tmp/install.log 2>&1 || { cat /tmp/install.log; exit 1; }
+printf '#!/bin/bash\n# there is no systemd here: just run the command\nwhile [[ $1 == -* ]]; do [ "$1" = -- ] && { shift; break; }; [[ $1 == -p || $1 == --property ]] && shift; shift; done; exec "$@"\n' > /usr/local/bin/systemd-run; chmod 755 /usr/local/bin/systemd-run
+id=$(id -u u); mkdir -p "/run/user/$id" /tmp/o; chown u "/run/user/$id" /tmp/o; chmod 700 "/run/user/$id"
+printf 'output HEADLESS-1 resolution 1700x900 scale %s\ndefault_border none\nexec %s --steps %s\n' "$scale" "$here/desktop" "$app" > /tmp/sway.conf
+runuser -u u -- env -i HOME=/home/u USER=u SHELL=/bin/bash LANG=C.UTF-8 PATH="$PATH" XDG_RUNTIME_DIR="/run/user/$id" GDK_BACKEND=wayland ${renderer:+GSK_RENDERER=$renderer} \
+    LIBGL_ALWAYS_SOFTWARE=1 WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 timeout 80 dbus-run-session -- sway --unsupported-gpu -c /tmp/sway.conf > /tmp/sway.log 2>&1
+[ -e /tmp/o/result ] || { echo "WRONG no terminal"; tail -5 /tmp/sway.log /tmp/o/log; exit 1; }
+sed "s/^/$app $scale ${renderer:+$renderer }/" /tmp/o/result; if [ -n "$out" ]; then mkdir -p "$out"; for f in /tmp/o/*.png; do cp "$f" "$out/$app-$scale-$(basename "$f")"; done; fi
+[ "$(grep -c ^ok /tmp/o/result)" = 2 ] && grep -q '^uses .*/usr/local/' /tmp/o/result
