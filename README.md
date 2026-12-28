@@ -73,6 +73,9 @@ how much room goes between them. `font/need.py` measures how far letters have to
 that limit this come from it. `--after` and `--front` say how much unused room may stay behind a word and how much may go in front.
 `--vte` makes the font for the changed terminal library on branch `ubuntu`, which places the words itself.
 
+Every build for the Mac carries eight digits of its own in its PostScript name (`BanglaTerminal-Light-dea6574f`). A program that runs keeps a
+font it has loaded and never looks for a newer one of the same name; with a new name `mac/install` can bring it into an open Terminal.
+
 ## Tests
 
 `tests/run` compiles five small Swift tools, builds the font under a test name and runs everything, in about seven minutes. The parts:
