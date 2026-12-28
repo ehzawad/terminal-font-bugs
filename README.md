@@ -89,9 +89,14 @@ that limit this come from it. `--after` and `--front` say how much unused room m
   of a word.
 * `tests/sheet.swift` draws text as normal apps do and as Terminal does, one above the other; `tests/picture.swift` draws the
   picture on this page.
-* `tests/words.swift` reads Bangla text from the language files that come with macOS, as test text.
+* `tests/words.swift` reads Bangla text from the language files that come with macOS, as test text; `tests/words.txt` holds single
+  words from there.
 * On branch `macos`: `tests/edit_fuzz.py zsh|vim ROUNDS SEED PROGRAM` applies random edits and checks that the screen shows what the
   program holds, `tests/hook_test.py` checks which windows get the private zsh, and `tests/install_test.py` installs and uninstalls on
   imaginary Macs in a throw-away folder.
 
-The font is under the SIL Open Font License (`font/OFL.txt`).
+## Licence
+
+The code is under the MIT licence (`LICENSE`). Fonts are not: the ones in `font/`, and any that `font/build.py` makes, are derived from
+Noto Sans Bengali and stay under the SIL Open Font License (`font/OFL.txt`), as that licence demands. The terminal library VTE
+in `ubuntu/lib/` and the changes to VTE and bash stay under the licences of those projects; `ubuntu/README.md` lists them.

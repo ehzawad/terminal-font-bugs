@@ -116,6 +116,19 @@ machines:
 
 ## Licences
 
-VTE and the changes to it are under the LGPL, version 3 or later. The source of the libraries in `lib/` is Ubuntu's source package
-`vte2.91` in the version that the folder is named after, together with the files in `vte/`; `ubuntu/build` puts the two together. The font
-is under the SIL Open Font License (`../font/OFL.txt`), the patches in `bash/` under the GPL, version 3 or later, like bash itself.
+Everything here is under the MIT licence (`../LICENSE`), except for the parts that belong to other projects:
+
+| files | licence |
+|---|---|
+| `lib/`, `vte/`: VTE, the terminal library of the GNOME project, and the changes to it | LGPL, version 3 or later, with small parts under permissive licences such as MIT |
+| `bash/`: patches for bash | GPL, version 3 or later, like bash itself |
+| `../font/*.ttf`: derived from Noto Sans Bengali | SIL Open Font License (`../font/OFL.txt`) |
+
+The changes to VTE and bash were made in December 2026. Copyright (c) 2026 ehzawad, under the licences in the table.
+
+`licences/` holds the texts of the LGPL and the GPL, Ubuntu's lists of who holds the copyright in VTE, and in `notices.txt` the notices
+that those lists leave out.
+
+The libraries in `lib/` are not Ubuntu's own: they contain these changes. Their source is Ubuntu's source package
+[vte2.91](https://launchpad.net/ubuntu/+source/vte2.91) in the version that the folder is named after, together with the files in `vte/`;
+`ubuntu/build` puts the two together.
