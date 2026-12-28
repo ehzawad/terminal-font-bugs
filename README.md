@@ -5,7 +5,7 @@
 ## What was wrong
 
 A terminal is a grid. Every character gets a fixed number of columns, and programs rely on that to know where the cursor is.
-Bangla does not work that way: `কে` is stored as ক + ে but drawn with ে first, `স্ত্রী` is seven characters drawn as one shape,
+Bangla does not work that way: `কে` is stored as ক + ে but drawn with ে first, `স্ত্রী` is six characters drawn as one shape,
 and letters have very different widths. Apps with free layout (Safari, Notes, an Apple Watch) ask the font how wide each shape is
 and put the next one right behind it. A terminal cannot, so two things break:
 
