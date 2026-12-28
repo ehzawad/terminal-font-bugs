@@ -23,8 +23,8 @@ def shape_of(t,x):
     return tuple(o),c
 def places(sy,digit=False):
     """yields (kind, characters, width level, wanted place against the syllable's own column, gap, line across the gap, place it gets), and ('run', steps, place) where the line of a syllable has to run on behind its last letter"""
-    q=[(t,x)+shape_of(t,x) for t,x in sy]; cols=sum(c for *_,c in q); w12=sum(round(natural(p[0])/CELL*12) for _,_,ls,_ in q for p,_ in ls); k=pick_level(cols,w12)
-    room=24*cols-sum(steps(p[0],k) for _,_,ls,_ in q for p,_ in ls); d=udec(k,decide(room,sum(s for _,_,ls,_ in q for _,s in ls))); g0,pen=DEC[d]; pen=0 if digit else pen; col=0; on=False; first=True; last=None
+    q=[(t,x)+shape_of(t,x) for t,x in sy]; cols=sum(c for *_,c in q); w12=sum(round(natural(p[0])/CELL*12) for _,_,ls,_ in q for p,_ in ls); hang=HANG if digit else 0; k=pick_level(cols,w12+hang//2)
+    room=24*cols-hang-sum(steps(p[0],k) for _,_,ls,_ in q for p,_ in ls); raw=decide(room,sum(s for _,_,ls,_ in q for _,s in ls)); d=udec(k,raw); g0=DEC[d][0]; pen=0 if digit else DEC[d if A.vte else raw][1]; col=0; on=False; first=True; last=None
     for t,x,ls,c in q:
         if t=='S': yield 'jump',x,k,pen-24*col,0,False,pen-24*col
         for p,s in ls:
