@@ -3,6 +3,8 @@
     mac/install      # no administrator password needed
     mac/uninstall    # puts everything back; only a copy of your earlier Terminal settings stays
 
+All steps from the beginning are in the [main README](../README.md#mac).
+
 After pulling a newer version run `mac/install` again. Windows that are open change to the new font too; nothing has to be quit. (A new
 window appears for a moment: that is how Terminal takes in a profile.) Text size, colours and title of each window stay.
 
