@@ -3,6 +3,9 @@
     mac/install      # no administrator password needed
     mac/uninstall    # puts everything back
 
+After pulling a newer version run `mac/install` again, then quit Terminal and open it again: a running Terminal keeps the font it
+started with.
+
 What `install` changes, all inside your home folder:
 
 * `~/Library/Fonts/BanglaTerminal-Light.ttf`
