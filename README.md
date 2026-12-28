@@ -2,6 +2,78 @@
 
 ![before and after](docs/before-after.png)
 
+## Install
+
+| You use | What to install |
+|---|---|
+| Terminal on a **Mac** | branch `macos`, see [Mac](#mac) |
+| a terminal on **Ubuntu** 24.04, 26.04 or 26.10 | branch `ubuntu`, see [Ubuntu](#ubuntu) |
+| iTerm2 on a Mac | nothing. Turn on Settings > General > Experimental > "Draw Devanagari and similar scripts at their natural width" |
+
+You do not need branch `main`. It only holds the font, its source and its tests.
+
+### Mac
+
+1. Open Terminal and type these three lines:
+
+   ```sh
+   git clone --depth 1 -b macos https://github.com/ehzawad/terminal-font-bugs.git
+   cd terminal-font-bugs
+   mac/install
+   ```
+
+   If macOS offers to install the command line developer tools, accept, wait until that is done, and start again with the first line.
+2. A new Terminal window opens. Use this one, or any window you open from now on. In windows that were open before, the letters are right
+   too, but the cursor can still be in the wrong place while you type.
+3. To check, type `echo 'আমার সোনার বাংলা, আমি তোমায় ভালোবাসি।'` there. It should look like the first line under "After" in the picture.
+
+It needs no password and changes nothing outside your home folder. This is what you get:
+
+* the font "Bangla Terminal"
+* a Terminal profile "<your profile> Bangla": a copy of your own with this font. New windows use it from now on
+* a private copy of zsh that counts Bangla letters the way Terminal does, and a few lines in `~/.zshenv` that start it
+* one file for vim, so that selected text stays readable
+
+Tested on macOS 27.3 with an Apple chip. The details are in
+[`mac/README.md`](https://github.com/ehzawad/terminal-font-bugs/blob/macos/mac/README.md).
+
+### Ubuntu
+
+1. Open a terminal and type these five lines. They ask for your password.
+
+   ```sh
+   sudo apt update && sudo apt upgrade
+   sudo apt install git
+   git clone --depth 1 -b ubuntu https://github.com/ehzawad/terminal-font-bugs.git
+   cd terminal-font-bugs
+   ubuntu/install
+   ```
+
+   Do not leave out the first line: the new terminal library has to fit the version on your machine.
+2. Close all terminal windows and open a new one.
+3. To check, type `echo 'আমার সোনার বাংলা, আমি তোমায় ভালোবাসি।'` there. The words should be whole, with an unbroken line along the top.
+
+This is what you get:
+
+* Ubuntu's own terminal library (VTE) with the changes for Bangla, in `/usr/local/lib`. The original stays in its place
+* the font "Bangla Terminal". There is nothing to choose, the library finds it
+* one file that makes Neovim count Bangla letters the way the terminal does
+* one line in `~/.bashrc` and `~/.zshrc`, if you have these files
+* a small script that takes the changed library out again when Ubuntu updates its own, so that your terminal always starts
+
+It works in Ptyxis, GNOME Terminal, GNOME Console, Tilix, Terminator and Xfce Terminal, on PCs and on ARM machines. It does not work in
+Konsole, kitty, Alacritty, WezTerm, foot and VS Code, nor in terminals installed as a snap or flatpak. The details are in
+[`ubuntu/README.md`](https://github.com/ehzawad/terminal-font-bugs/blob/ubuntu/ubuntu/README.md).
+
+### Update or remove
+
+Keep the folder `terminal-font-bugs`. In this folder, type:
+
+| | Mac | Ubuntu |
+|---|---|---|
+| get the newest version | `git pull && mac/install` | `git pull && ubuntu/install` |
+| remove everything | `mac/uninstall` | `ubuntu/uninstall` |
+
 ## What was wrong
 
 A terminal is a grid. Every character gets a fixed number of columns, and programs rely on that to know where the cursor is.
