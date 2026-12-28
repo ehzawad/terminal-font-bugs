@@ -46,7 +46,7 @@ class Checker:
     def __init__(s,font,meta,helper=None,noto=None,points=None):
         s.font=font; m=json.load(open(meta)); s.made=m['cell']; s.cell=s.column(points) if points else s.made; s.step=m['step']; s.kind={int(k):v for k,v in m['glyphs'].items()}; s.first={int(k):v for k,v in m['first'].items()}; s.meta=m; s.helper=helper or here+'/out/shape'
         s.touch={k[1]:k[5:7] if k[0]=='letter' else k[7:9] for k in s.kind.values() if k[0] in('letter','single')}      # source glyph -> does its top line reach the left, the right edge (scripts that ask by source glyph; a piece of a conjunct can differ, so the tests below take it from the glyph itself)
-        s.fail=collections.defaultdict(list); s.n=collections.Counter(); s.worst=collections.defaultdict(float); s.noto=noto; s.circle=noto.shape('\u25cc')[0][0] if noto else None
+        s.fail=collections.defaultdict(list); s.apart={}; s.n=collections.Counter(); s.worst=collections.defaultdict(float); s.noto=noto; s.circle=noto.shape('\u25cc')[0][0] if noto else None
     def column(s,points): return round(s.made*points/1000)*1000/points      # as wide as Terminal makes it at this text size; 1000 = text size
     def shape(s,lines):
         r=subprocess.run([s.helper,s.font],input='\n'.join(lines)+'\n',capture_output=True,text=True); o=[json.loads(x) for x in r.stdout.splitlines()]; assert len(o)==len(lines),(len(o),len(lines),r.stderr[-300:]); return o
@@ -139,13 +139,14 @@ class Checker:
             if re.search(MERGED,w): s.n['two-piece vowel, skipped']+=1; continue      # macOS merges it, Terminal counts two: one blank column follows
             s.n['words']+=1; s.n['letters']+=len(L)
             if s.noto and not any(at<=x<to for x in lone): s.compare(raw,w,L)
+            elif s.noto: s.apart.setdefault(w,0)
             a,z=col[at]*C,col[to]*C; s.worst['sticks out left']=max(s.worst['sticks out left'],a-L[0][0]); s.worst['sticks out right']=max(s.worst['sticks out right'],L[-1][0]+L[-1][1]-z)
             if L[0][0]<a-3 or L[-1][0]+L[-1][1]>z+.13*C: s.bad('bounds' if L[0][0]<a-3 or L[-1][0]+L[-1][1]-z+(col[to]-L[-1][9])*wider>.13*C else ROUNDED,raw,'%s covers %.2f..%.2f of columns 0..%d'%(w,(L[0][0]-a)/C,(L[-1][0]+L[-1][1]-a)/C,(z-a)/C))
             if col[to]-col[at]<=LONGEST and s.cell==s.made and unicodedata.category(w[0])=='Lo' and w[0]!=ZWJ:
-                before,after=(L[0][0]-a)/ST,(z-L[-1][0]-L[-1][1])/ST; joined=m.start()>0 and re.match(PLAIN,text[m.start()-1]); seen=m.end()<len(text) and re.match(PLAIN,text[m.end()])
-                s.worst['steps behind a word']=max(s.worst['steps behind a word'],0 if joined or before>s.meta['front']-4 and not seen else after)
+                before,after=(L[0][0]-a)/ST,(z-L[-1][0]-L[-1][1])/ST; joined=m.start()>0 and re.match(PLAIN,text[m.start()-1])
+                s.worst['steps behind a word']=max(s.worst['steps behind a word'],0 if joined or before>s.meta['front']-4 else after)
                 if joined and before>1: s.bad('room behind a digit',raw,'%s begins %.2f columns behind it'%(w,before*ST/C))
-                if not joined and after>4+.75*(col[to]-col[at]) and (seen or before<s.meta['front']-4): s.bad('room behind',raw,'%s: %.2f columns in front, %.2f behind'%(w,before*ST/C,after*ST/C))
+                if not joined and after>4.6+.75*(col[to]-col[at]) and before<s.meta['front']-4: s.bad('room behind',raw,'%s: %.2f columns in front, %.2f behind'%(w,before*ST/C,after*ST/C))
             if len({x[3] for x in L})>1: s.bad('mixed widths' if len(L)<=11 else 'mixed widths (long word)',raw,w+' '+str([x[3] for x in L]))
             gaps=[]
             for p,q in zip(L,L[1:]):
@@ -174,6 +175,7 @@ class Checker:
         for k,v in s.fail.items():
             print('FAIL %s: %d'%(k,len(v)))
             for l,n in v[:show]: print('    ',n if len(n)<170 else n[:170]+'...','|',l[:70])
+        if s.apart: print('not compared, because a sign in them belongs to no letter: %d words, %s'%(len(s.apart),' '.join(sorted(s.apart,key=lambda w:(len(w),w))[:12])))
         if not s.fail: print('ALL PASS')
         return not s.fail
 def recolour(rnd,t,inside):

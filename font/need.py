@@ -1,5 +1,5 @@
 """need.py words.txt... : where do letters have to stand, and do they have a glyph for that place? Follows the rules of build.py in plain Python, for real words (finished, half typed, cut off by the end of a row) and for words put together
-from real syllables; on their own, right before a full stop and right behind a digit, where the room that a word does not use goes elsewhere"""
+from real syllables; on their own and right behind a digit, where the room that a word does not use goes elsewhere"""
 import os,sys,re,collections,random
 files=sys.argv[1:]; sys.argv=['build.py','x']; src=open(os.path.dirname(os.path.abspath(__file__))+'/build.py',encoding='utf8').read(); exec(compile(src[:src.index('TABLES=[]')],'b','exec'))
 def split(w):
@@ -21,10 +21,10 @@ def shape_of(t,x):
         if i in SLOT: s=SLOT[i]
         elif i in LETTER: o.append((LETTER[i],s)); s=0
     return tuple(o),c
-def places(sy,seen=False,digit=False):
+def places(sy,digit=False):
     """yields (kind, characters, width level, wanted place against the syllable's own column, gap, line across the gap, place it gets), and ('run', steps, place) where the line of a syllable has to run on behind its last letter"""
     q=[(t,x)+shape_of(t,x) for t,x in sy]; cols=sum(c for *_,c in q); w12=sum(round(natural(p[0])/CELL*12) for _,_,ls,_ in q for p,_ in ls); k=pick_level(cols,w12)
-    room=24*cols-sum(steps(p[0],k) for _,_,ls,_ in q for p,_ in ls); d=udec(k,decide(room,sum(s for _,_,ls,_ in q for _,s in ls),seen)); g0,pen=DEC[d]; pen=0 if digit else pen; col=0; on=False; first=True; last=None
+    room=24*cols-sum(steps(p[0],k) for _,_,ls,_ in q for p,_ in ls); d=udec(k,decide(room,sum(s for _,_,ls,_ in q for _,s in ls))); g0,pen=DEC[d]; pen=0 if digit else pen; col=0; on=False; first=True; last=None
     for t,x,ls,c in q:
         if t=='S': yield 'jump',x,k,pen-24*col,0,False,pen-24*col
         for p,s in ls:
@@ -49,13 +49,13 @@ if __name__=='__main__':
         fake.append(s)
     everything=collections.defaultdict(lambda:[0,0]); ends=collections.defaultdict(lambda:[999,-999]); far=[0,0]
     for name,L in(('real words',real),('beginnings of real words',typed),('ends of real words',cut),('60,000 made-up words',fake)):
-        for how,seen,digit in(('',False,False),(' before a full stop',True,False),(' behind a digit',False,True)):
+        for how,digit in(('',False),(' behind a digit',True)):
             if how and len(L)==60000: continue
             runs=collections.defaultdict(list); per=collections.defaultdict(list); jumps=[]; step=collections.Counter(); out=collections.Counter(); n=0
             for s in L:
                 if sum(width(x) for _,x in s)>24: continue
                 n+=1; miss=0
-                for t,x,k,o,g,b,at in places(s,seen,digit):
+                for t,x,k,o,g,b,at in places(s,digit):
                     if t=='jump': jumps.append(o); continue
                     if t=='run': runs[x].append(o); continue
                     per[k].append(o); miss=max(miss,abs(o-at),key=abs); step[k]+=o-at==1
