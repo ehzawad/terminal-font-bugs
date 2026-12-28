@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bangla in the terminal</title>
+<meta name="description" content="Why Bangla breaks in a terminal, and how it was fixed on the Mac and on Ubuntu.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@500;700;800&family=Hind+Siliguri:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--red:light-dark(#c4141b,#9a1017);--gold:#ffc640;
+--bg:light-dark(#fff,#170c0d);--ink:light-dark(#1b0d0e,#f7ecea);--soft:light-dark(#66504f,#cbb7b5);
+--hot:light-dark(#c4141b,#ff8378);--rule:light-dark(#e3cfcc,#4d3533);--cell:light-dark(#f8eeeb,#2a1819);
+--band:light-dark(#ffc640,#3b270c);--bandink:light-dark(#1b0d0e,#fff0d2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 "Hind Siliguri","Noto Sans Bengali","Kohinoor Bangla",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Anek Bangla","Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+.band>*{max-width:1180px;margin-inline:auto}
+h1{font-size:clamp(33px,4.5vw,52px);line-height:1.04;font-weight:800;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:clamp(27px,3.4vw,40px);line-height:1.08;font-weight:700;margin-top:0;margin-bottom:.55em;border-top:.2em solid var(--hot);padding-top:.1em;text-wrap:balance}
+h3{font-size:22px;line-height:1.2;font-weight:700;margin:0 0 4px}
+p{margin:0 0 .8em;max-width:66ch}p:last-child{margin-bottom:0}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:3px}
+main :focus-visible{outline-color:var(--hot)}nav a:focus-visible{outline-color:var(--hot);outline-offset:-3px}
+svg{display:block;width:100%;font-family:"Hind Siliguri",system-ui,sans-serif}
+svg path,svg text{fill:var(--ink)}
+figure{margin:0}
+img{display:block;max-width:100%;height:auto;border-radius:4px}
+.scroll{overflow-x:auto}
+.note{color:var(--soft);font-size:15px}
+
+/* first screen */
+.hero{background:var(--red);color:#fff;padding-block:clamp(24px,3.4vw,44px)}
+.hero .head{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:12px 48px;align-items:end;margin-bottom:22px}
+.hero svg{--ink:#fff;touch-action:manipulation}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.row{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+label{position:relative;cursor:pointer}
+label input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+label span{display:flex;align-items:center;min-height:44px;padding:4px 16px;border:1.5px solid #ffffff8c;border-radius:4px;font-size:17px;font-weight:500;line-height:1.2}
+label:hover span{border-color:#fff}
+label input:checked+span{background:#fff;border-color:#fff;color:#a50f16}
+label input:focus-visible+span{outline:3px solid var(--gold);outline-offset:3px}
+#view label span{font-weight:600}
+.say{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 36px;margin-top:6px;align-items:start}
+.say p{max-width:74ch}
+@media(min-width:1001px){.say p{min-height:9.3em}}@media(min-width:1200px){.say p{min-height:7.75em}} /* room for the longest text, so that nothing below it moves when you switch */
+.hero .note{color:#ffe1de;margin-top:14px;max-width:none}
+#word .own{fill:#fff;fill-opacity:.1}
+#word .col{stroke:#fff;stroke-opacity:.66}
+#word .far{stroke:#fff;stroke-opacity:.3}
+#word .cell{fill:#fff;fill-opacity:.14}
+#word .tag{fill:#ffdc85;font-weight:600;text-anchor:middle}
+#word .hint{fill:#ffe1de;font-size:14px;text-anchor:middle}
+#word .pc,#word .ub,#word .ubn,#word .mac,#word .grid,#word .tags{transition:opacity .3s}
+#word .pc g{transition:transform .75s cubic-bezier(.3,.75,.25,1)}
+#word .pc path{transition:fill .3s}
+#word.still *{transition:none!important}
+#word .ub,#word .ubn,#word .mac,#word .tags{opacity:0}
+#word[data-s=mac-before] .odd path,#word .ub .odd path{fill:var(--gold)}
+#word[data-s=mac-before] .tags,#word[data-s=ubuntu-before] .ub,#word[data-s=ubuntu-now] .ubn{opacity:1}
+#word[data-s^=ubuntu-]:not([data-s$=browser]) .pc{opacity:0}
+#word[data-s$=browser] .grid{opacity:0}
+#word[data-s=mac-now] .mac{opacity:1;transition:opacity .25s .6s}
+#word[data-s=mac-now] .pc{opacity:0;transition:opacity .2s .75s}
+
+nav{border-bottom:1px solid var(--rule);background:var(--bg);z-index:2}
+nav .scroll{display:flex;gap:4px;max-width:calc(1180px + 10vw);margin-inline:auto;padding-inline:max(calc(5vw - 12px),4px)}
+nav a{flex:none;padding:12px;font-weight:500;text-decoration:none;min-height:44px}
+nav a:hover{color:var(--hot)}
+@media(min-width:901px){nav{position:sticky;top:0}}
+
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 36px}
+.four svg{margin-bottom:12px}
+.cell{fill:var(--cell)}
+.col{stroke:light-dark(#a58a86,#7f605d)}
+.hotline{stroke:var(--hot)}
+svg .hot,svg .hot path{fill:var(--hot)}
+svg .num{font-size:15px;font-weight:600;text-anchor:middle}
+svg .soft{fill:var(--soft)}
+table{width:100%;border-collapse:collapse;margin:22px auto}
+th,td{text-align:left;vertical-align:top;padding:12px 20px 12px 0;border-bottom:1px solid var(--rule)}
+thead th{font-weight:500;color:var(--soft);font-size:15px;padding-block:4px}
+tbody th{font-weight:600;font-size:18px}
+td b{color:var(--hot);font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 56px}
+.why{grid-template-columns:minmax(0,4fr) minmax(0,7fr);align-items:center;margin-top:34px}
+.why .scroll img{min-width:600px;margin-bottom:16px}
+.why .scroll p{margin:0 0 6px;font-weight:500}
+
+.solve{background:var(--band);color:var(--bandink)}
+.solve h2{border-color:var(--bandink)}
+.solve h3{font-size:clamp(22px,2.4vw,27px);margin-bottom:8px}
+.solve ul{margin:0;padding:0;list-style:none}
+.solve li{padding:9px 0;border-top:1px solid color-mix(in srgb,var(--bandink) 32%,transparent)}
+.solve .end{margin-top:26px;font-weight:500}
+
+.film{list-style:none;margin:0 auto;padding:0;border-bottom:1px solid var(--rule)}
+.film li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:0 48px;border-top:1px solid var(--rule);align-items:center}
+.film li>div{padding-block:18px}
+.film b{font-weight:600}
+.film .front{fill:var(--gold);fill-opacity:.55;stroke:light-dark(#66504f,transparent);stroke-width:1.5}
+.film .hold{fill:var(--gold);stroke:light-dark(#66504f,transparent);stroke-width:3}
+.film .on{fill:#1b0d0e}
+.after{margin-top:26px}
+.shot{margin-top:34px;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:20px 48px;align-items:end}
+
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 44px;margin-block:0;padding:0}
+.nums dd{margin:0}
+.nums dt{font:800 clamp(40px,5vw,62px)/1 "Anek Bangla","Hind Siliguri",system-ui,sans-serif;color:var(--hot);letter-spacing:-.02em}
+.limits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 44px}
+.limits ul{margin:0;padding:0;list-style:none}
+.limits li{padding:10px 0;border-top:1px solid var(--rule)}
+
+.last{background:var(--red);color:#fff}
+.last h2{border-color:#fff}
+.get{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px}
+.get a{display:flex;align-items:center;min-height:52px;padding:6px 24px;background:#fff;color:#a50f16;font-weight:600;font-size:19px;border-radius:4px;text-decoration:none}
+.get a:hover{background:var(--gold);color:#1b0d0e}
+
+@media(max-width:1000px){.limits{grid-template-columns:minmax(0,1fr)}.four{grid-template-columns:repeat(2,minmax(0,1fr))}.say{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+.hero .head,.two,.why,.shot{grid-template-columns:minmax(0,1fr)}
+.nums{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 24px}
+.film li{grid-template-columns:minmax(0,1fr)}.film li>div{padding-block:16px 4px}
+label span{padding-inline:12px;font-size:16px}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:block;padding-block:12px;border-bottom:1px solid var(--rule)}.stack th,.stack td{display:block;border:0;padding:2px 0}.stack td::before{content:attr(data-l) ": ";color:var(--soft)}}
+@media(max-width:480px){.four,.nums{grid-template-columns:minmax(0,1fr)}.four{gap:48px}nav a{padding-inline:9px}#view{gap:6px}#view label span{padding-inline:10px}}
+@media(prefers-reduced-motion:reduce){#word *{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="hero band">
+  <div class="head">
+    <h1>Why Bangla breaks in a terminal, and how it was fixed</h1>
+    <p>A terminal puts every character into a column of the same width. Bangla letters swap places, join and differ in width, so the columns tear the words apart. On the Mac, a new font now makes up for that. On Ubuntu, the terminal itself now draws whole words.</p>
+  </div>
+  <figure>
+    <div class="row">
+      <fieldset id="words"><legend>Word</legend>
+        <label><input type="radio" name="w" id="w0" value="0" checked><span lang="bn">ভালোবাসি</span></label>
+        <label><input type="radio" name="w" id="w1" value="1"><span lang="bn">বাংলাদেশ</span></label>
+        <label><input type="radio" name="w" id="w2" value="2"><span lang="bn">বিজ্ঞান</span></label>
+        <label><input type="radio" name="w" id="w3" value="3"><span lang="bn">আমার</span></label>
+        <label><input type="radio" name="w" id="w4" value="4"><span lang="bn">কে</span></label>
+        <label><input type="radio" name="w" id="w5" value="5"><span>A whole line</span></label>
+      </fieldset>
+      <fieldset id="os"><legend>System</legend>
+        <label><input type="radio" name="o" id="o-mac" value="mac" checked><span>Mac</span></label>
+        <label><input type="radio" name="o" id="o-ubuntu" value="ubuntu"><span>Ubuntu</span></label>
+      </fieldset>
+    </div>
+    <svg id="word" role="img" aria-label="The word on the columns of a terminal"></svg>
+    <figcaption>
+      <div class="say">
+        <fieldset id="view"><legend>Show</legend>
+          <label><input type="radio" name="v" id="v-browser" value="browser"><span>Browser</span></label>
+          <label><input type="radio" name="v" id="v-before" value="before" checked><span>Before the fix</span></label>
+          <label><input type="radio" name="v" id="v-now" value="now"><span>After the fix</span></label>
+        </fieldset>
+        <p id="say">Apple’s Terminal takes the right shapes from the font but ignores how wide they are. It gives each shape as many columns as there are characters up to the next one.</p>
+      </div>
+      <p class="note">Every word on this page is drawn from the real letter shapes and placed by each terminal’s own rules. “Browser” and “Before the fix” use the font Noto Sans Bengali, “After the fix” the two fonts of this project. The Bangla font that Terminal picks by itself, Kohinoor Bangla, breaks in the same way.</p>
+    </figcaption>
+  </figure>
+</header>
+
+<nav aria-label="Sections"><div class="scroll"><a href="#problem">Problem</a><a href="#cause">Cause</a><a href="#solution">Solution</a><a href="#mac">Mac</a><a href="#ubuntu">Ubuntu</a><a href="#tests">Tests</a><a href="#limits">Limits</a><a href="#install">Install</a></div></nav>
+
+<main>
+<section class="band" id="problem">
+  <h2>The problem: Bangla does not fit into columns</h2>
+  <div class="four">
+    <div><svg data-fig="order" role="img" aria-label="ক is stored first and ে second, but ে is drawn on the left"></svg><h3>Order</h3><p>Some vowels stand in front of their letter. The computer stores <span lang="bn">কে</span> as <span lang="bn">ক</span> first and then <span lang="bn">ে</span>, but <span lang="bn">ে</span> is drawn on the left.</p></div>
+    <div><svg data-fig="joint" role="img" aria-label="Three characters, জ, hasanta and ঞ, become the one shape জ্ঞ"></svg><h3>Joint letters</h3><p>Several characters make one shape: <span lang="bn">জ</span>, the joining sign hasanta and <span lang="bn">ঞ</span> become <span lang="bn">জ্ঞ</span>. Drawn one by one, they never come together.</p></div>
+    <div><svg data-fig="width" role="img" aria-label="আ is 1.8 columns wide, ক 1.3, র 0.9 and the vowel sign া 0.4"></svg><h3>Width</h3><p>Some letters are more than four times as wide as others, but a column is always the same. And the line along the top, the <i>matra</i>, must not break.</p></div>
+    <div><svg data-fig="count" role="img" aria-label="Terminal gives ভালোবাসি eight columns, the Mac's zsh only four, so the cursor stands in the middle of the word"></svg><h3>Counting</h3><p>Programs count columns too, to know where the cursor is. The Mac’s zsh, which shows the prompt and reads what you type, gives this word 4. Terminal gives it 8. So the cursor stood in the middle of the word.</p></div>
+  </div>
+</section>
+
+<section class="band" id="cause" style="padding-top:0">
+  <h2>The cause: the terminal, not the font</h2>
+  <p>The same font draws the same word perfectly in a browser. A font is more than pictures of letters. It also holds rules, for example which letters join. So two things matter: how much of the text these rules get to see, and who decides where the next shape goes.</p>
+  <table class="stack">
+    <thead><tr><th scope="col">Program</th><th scope="col">What the font gets to see</th><th scope="col">Where the next shape goes</th><th scope="col">What can be changed</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">A browser</th><td data-l="The font sees">the whole line</td><td data-l="The next shape goes">right behind the last one, by its real width</td><td data-l="Can be changed">nothing needs to change</td></tr>
+      <tr><th scope="row">Terminal on the Mac</th><td data-l="The font sees">the whole line</td><td data-l="The next shape goes">one column further <b>for each character</b>, however wide the shapes are</td><td data-l="Can be changed">only the font, because Apple’s code is closed</td></tr>
+      <tr><th scope="row">Ubuntu’s terminals</th><td data-l="The font sees"><b>one letter at a time</b>, with its vowel signs</td><td data-l="The next shape goes">at the left edge of its own column</td><td data-l="Can be changed">the terminal itself, because its code is open</td></tr>
+    </tbody>
+  </table>
+  <div class="two why">
+    <div>
+      <h3>And English, Hindi, Arabic?</h3>
+      <p>English fits, because in a terminal font every letter has the same width. Hindi breaks just like Bangla. Arabic mostly holds on the Mac, because Terminal takes it from Courier New, where all Arabic letters have the same width too.</p>
+      <p>So Bangla is not a special case. Terminals were built for scripts with one shape per character, and many scripts are not like that. This project repairs only Bangla. Hindi still breaks.</p>
+    </div>
+    <figure><div class="scroll" tabindex="0" role="group" aria-label="Pictures: the same four languages with and without columns">
+      <p>In Apple’s Terminal (the Bangla line runs out of the picture)</p><img src="scripts-terminal.png" width="1960" height="238" loading="lazy" alt="One line each in English, Hindi, Arabic and Bangla in Apple’s Terminal: English is right, Arabic has lost one letter, Hindi and Bangla fall apart">
+      <p>The same text without columns, as in a browser</p><img src="scripts-free.png" width="1960" height="238" loading="lazy" alt="The same four lines without columns: all of them are right">
+    </div></figure>
+  </div>
+</section>
+
+<section class="band solve" id="solution">
+  <h2>The solution: one fix for each terminal</h2>
+  <div class="two">
+    <div>
+      <h3>Mac: a font that counts like Terminal</h3>
+      <ul>
+        <li>Terminal cannot be changed, but it shows the font the whole line.</li>
+        <li>So the rules in the font work out in advance where Terminal will put each shape, and set the letters so that they land in the right place.</li>
+        <li>A private copy of zsh gives Bangla the same number of columns as Terminal, so the cursor is right too.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ubuntu: a terminal that draws words</h3>
+      <ul>
+        <li>The font never sees more than one letter, so a new font alone could not help.</li>
+        <li>So the terminal’s own library, VTE, was changed. It now gives the font the whole word and draws it over the same columns as before. A second font, made for this, comes with it.</li>
+        <li>A small file makes Neovim, an editor like Vim, count the same number of columns as the terminal.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="end">One fix cannot serve both. The font makes up for something only Apple’s Terminal does, and the new drawing code cannot be put into Apple’s program.</p>
+</section>
+
+<section class="band" id="mac">
+  <h2>How it works on the Mac: the font does the sums</h2>
+  <ol class="film">
+    <li><div><h3>Count the columns</h3><p><span lang="bn">বিজ্ঞান</span> (science) has seven characters. The hasanta, which joins <span lang="bn">জ</span> and <span lang="bn">ঞ</span>, has no column of its own, so Terminal will give the word <b>6 columns</b>.</p></div><svg data-fig="m1" role="img" aria-label="Six columns with the characters of বিজ্ঞান"></svg></li>
+    <li><div><h3>Measure the word</h3><p>As in print, it would need only <b>4.2 columns</b>.</p></div><svg data-fig="m2" role="img" aria-label="The word as in print, 4.2 columns wide"></svg></li>
+    <li><div><h3>Place the letters</h3><p>The font holds every letter in eight widths. All letters of a word get the same one, as close to print as the columns allow, with small equal gaps. Most of what is left over becomes <b>space in front of the word</b>.</p></div><svg data-fig="m3" role="img" aria-label="The letters in their final places, with free space in front"></svg></li>
+    <li><div><h3>Close the line</h3><p>Small pieces of line go into the gaps, so that the matra runs through without a break.</p></div><svg data-fig="m4" role="img" aria-label="Pieces of line fill the gaps between the letters"></svg></li>
+    <li><div><h3>Keep all the columns</h3><p>Every character still has its own column, so cursor, selection and colours stay where Terminal expects them. Inside a word they can sit a little beside the letter, as here.</p></div><svg data-fig="m5" role="img" aria-label="The finished word on its six columns, with the cursor on the last letter"></svg></li>
+    <li><div><h3>Teach zsh to count</h3><p>The Mac’s zsh gave this word 4 columns. A private copy with a corrected table gives it 6. Apple’s own zsh stays as it is.</p></div><svg data-fig="m6" role="img" aria-label="The old cursor position after four columns and the right one after six"></svg></li>
+  </ol>
+  <p class="after note">The first five steps happen inside the font. It holds 65,080 shapes and 16 MB of rules, and macOS follows these rules whenever it draws a line of text.</p>
+</section>
+
+<section class="band" id="ubuntu" style="padding-top:0">
+  <h2>How it works on Ubuntu: the terminal draws words</h2>
+  <ol class="film">
+    <li><div><h3>Find the word</h3><p>The terminal stores one character per column, as before. Neighbouring columns with Bangla letters are now read as <b>one word</b>.</p></div><svg data-fig="u1" role="img" aria-label="Six columns with the characters of বিজ্ঞান, read as one word"></svg></li>
+    <li><div><h3>Shape it as a whole</h3><p>HarfBuzz, the text engine that Chrome and Firefox use too, gets the whole word. <span lang="bn">জ</span> and <span lang="bn">ঞ</span> can join at last.</p></div><svg data-fig="u2" role="img" aria-label="The word with the joint letter জ্ঞ highlighted"></svg></li>
+    <li><div><h3>Lay it over its columns</h3><p>The word is drawn in one go over exactly the <b>6 columns</b> it had before, so no program notices a difference. A font made for this spreads the letters evenly and closes the line.</p></div><svg data-fig="u3" role="img" aria-label="The word spread over its six columns"></svg></li>
+    <li><div><h3>Let colours follow the letters</h3><p>Cursor, selection and highlights are cut where the letters really are, not where the columns would be.</p></div><svg data-fig="u4" role="img" aria-label="The syllable জ্ঞা highlighted along the edges of its letters"></svg></li>
+    <li><div><h3>Teach Neovim to count</h3><p>The Neovim of Ubuntu 26.04 and 26.10 gave this word 3 columns, the terminal 6. A small file corrects Neovim’s table of characters in memory. Vim was right all along.</p></div><svg data-fig="u5" role="img" aria-label="The old cursor position after three columns and the right one after six"></svg></li>
+  </ol>
+  <p class="after">VTE is the library behind Ptyxis, GNOME Terminal, GNOME Console, Tilix, Terminator and Xfce Terminal, so one change fixes all of them. Only a terminal installed as a snap or flatpak brings its own copy of VTE and stays as it was.</p>
+  <figure class="shot">
+    <img src="ubuntu.png" width="1116" height="792" loading="lazy" alt="Neovim in Ubuntu's terminal: before, letters overlap and the highlight sits on the word in front of যাচ্ছে; after, the words are whole and যাচ্ছে is highlighted exactly">
+    <figcaption><p>A real picture: Neovim in Ubuntu’s terminal, before and after. The word <span lang="bn">যাচ্ছে</span> is selected in both. Before, the highlight sat on the word in front of it.</p></figcaption>
+  </figure>
+</section>
+
+<section class="band" id="tests" style="padding-top:0">
+  <h2>How it was checked</h2>
+  <dl class="nums">
+    <div><dt>120,000</dt><dd>words, in round numbers, laid out with each of the two fonts and compared with print, letter by letter. None was wrong.</dd></div>
+    <div><dt>12,801</dt><dd>random edits in zsh, Vim and nano on Ubuntu, on a simulated terminal screen. It always showed exactly the text that was in the program.</dd></div>
+    <div><dt>690</dt><dd>random edits in zsh and Vim on the Mac, also on a simulated screen, with the same result.</dd></div>
+    <div><dt>2,501</dt><dd>random changes in a terminal window on Ubuntu, each compared with a fresh drawing. Not one pixel differed.</dd></div>
+    <div><dt>78</dt><dd>pictures of other scripts, emoji and lines on Ubuntu. All look exactly as before.</dd></div>
+    <div><dt>3</dt><dd>versions of Ubuntu: 24.04, 26.04 and 26.10. On each one the fix was installed, updated and removed again on a fresh system.</dd></div>
+  </dl>
+</section>
+
+<section class="band" id="limits" style="padding-top:0">
+  <h2>What is still not perfect</h2>
+  <div class="limits">
+    <div><h3>On both</h3><ul>
+      <li>A word keeps all its columns. <span lang="bn">রাষ্ট্র</span> gets five and needs about two, so there is more space around it than in print.</li>
+      <li>In words such as <span lang="bn">র‍্যাব</span>, Vim shows the code &lt;200d&gt; while you edit. Printed text is right.</li>
+      <li>Other terminals place letters in their own way. Konsole, kitty, Alacritty, WezTerm, foot and VS Code are not changed. iTerm2 on the Mac needs nothing from this project: turn on Settings &gt; General &gt; Experimental &gt; “Draw Devanagari and similar scripts at their natural width”.</li>
+    </ul></div>
+    <div><h3>On the Mac</h3><ul>
+      <li><span lang="bn">আজ</span> gets two columns and needs about three, so its letters are only 0.7 times as wide as in print. It can also run into a quote mark or hyphen in front of it.</li>
+      <li>Neovim and bash still put the cursor in the wrong place, because they count Bangla in their own way. Vim and the private copy of zsh are right.</li>
+      <li>Tested on macOS 27.3 with an Apple chip. If the installer does not know your version of zsh, the letters are right, but the cursor can still be in the wrong place.</li>
+    </ul></div>
+    <div><h3>On Ubuntu</h3><ul>
+      <li>The same letter can be a quarter wider in one word than in another. The Mac font keeps them nearly the same.</li>
+      <li>Bash is right while you type. After a search with Ctrl-R, or a change in a command of several rows, a sign can be missing on the screen. The command itself is right, and Ctrl-L draws it again.</li>
+      <li>When Ubuntu publishes a new version of VTE, a script takes the changed copy out, so that the terminal always starts. Bangla is then broken again until you install the matching version.</li>
+    </ul></div>
+  </div>
+</section>
+</main>
+
+<footer class="band last" id="install">
+  <h2>Install it</h2>
+  <div class="get"><a href="https://github.com/ehzawad/terminal-font-bugs#mac">Steps for the Mac</a><a href="https://github.com/ehzawad/terminal-font-bugs#ubuntu">Steps for Ubuntu</a></div>
+  <p>Everything is on GitHub, at <a href="https://github.com/ehzawad/terminal-font-bugs">ehzawad/terminal-font-bugs</a>. The code is under the MIT licence, the fonts under the SIL Open Font License. The changes to VTE and a patch for bash keep the licences of those programs, LGPL and GPL.</p>
+</footer>
+
+<script src="letters.js"></script>
+<script>
+{
+const D=LETTERS,S=D.shapes,C=D.C,$=i=>document.getElementById(i);
+const boxes=[],bb=i=>{if(!boxes[i]){const v=S[i].match(/-?\d+/g).map(Number),x=v.filter((_,j)=>j%2===0),y=v.filter((_,j)=>j%2);boxes[i]=[Math.min(...x),Math.max(...x),Math.min(...y),Math.max(...y)]}return boxes[i]};
+const path=(i,x,y,k,c)=>`<path d="${S[i]}" transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${k.toFixed(5)})"${c?` class="${c}"`:''}/>`;
+const glyphs=(g,x,y,k,c)=>g.map(p=>path(p[0],x+p[1]*k,y+p[2]*k,k,typeof c==='function'?c(p):c)).join('');
+const text=(x,y,t,c)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" class="${c}">${t}</text>`;
+/* one stored character in the middle of its box */
+const typed=(t,cx,cy,k,c)=>t.g.map(g=>path(g[0],cx+(g[1]-t.m[0])*k,cy+(g[2]-t.m[1])*k,k,c)).join('');
+const cells=(f,x0,y,u,h,k)=>f.typed.map((t,i)=>t?`<rect x="${(x0+i*u+1.5).toFixed(1)}" y="${y.toFixed(1)}" width="${(u-3).toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="cell"/>`+typed(t,x0+(i+.5)*u,y+h/2,k):'').join('');
+const cols=(x0,u,a,b,y0,y1,c)=>{let s='';for(let i=a;i<=b;i++)s+=`<line x1="${(x0+i*u).toFixed(1)}" x2="${(x0+i*u).toFixed(1)}" y1="${y0}" y2="${y1.toFixed(1)}" class="${c}"/>`;return s};
+
+/* ---- first screen ---- */
+const svg=$('word'),st={w:0,o:'mac',v:'before'},mean=['“I love”','“Bangladesh”','“science”','“my”','“who”','“My golden Bengal, I love you”'];
+const items=[...D.words.map(f=>[f]),D.line];
+const say={
+ browser:()=>'A browser has no columns. It asks the font how wide each shape is and puts the next one right behind it.',
+ mac:{
+  before:['<span lang="bn">ি</span> is stored after <span lang="bn">স</span> but drawn before it, and <span lang="bn">ো</span> stands on both sides of <span lang="bn">ল</span>. So the count goes wrong there: 10 columns instead of 8, and <span lang="bn">স</span> lands outside.',
+   '<span lang="bn">ে</span> is stored after <span lang="bn">দ</span> but drawn before it. So the count goes wrong there: 9 columns instead of 8, and <span lang="bn">শ</span> lands outside.',
+   '<span lang="bn">ি</span> is stored after <span lang="bn">ব</span> but drawn before it. So <span lang="bn">ি</span> gets 0 columns, <span lang="bn">ব</span> gets 2, and they are printed on top of each other. <span lang="bn">জ্ঞ</span> is one shape but counts as two, which leaves a hole.',
+   'Every count is 1 here, and the word still breaks: <span lang="bn">আ</span> is 1.8 columns wide, gets one and runs into <span lang="bn">ম</span>.',
+   '<span lang="bn">ে</span> is stored after <span lang="bn">ক</span> but drawn before it. So <span lang="bn">ে</span> gets 0 columns, <span lang="bn">ক</span> gets both, and they are printed on top of each other.',
+   'In a whole line the errors add up, and the words run past the columns that belong to them.'],
+  now:f=>f.length>1?'The new font sets every word as in print, and every word still takes all its columns. The spaces between the words take up the difference.':`The new font knows how Terminal counts. It sets the whole word as in print and joins the line along the top. The word still takes ${f[0].n===2?'both':'all '+f[0].n} columns, so the cursor stays right.`},
+ ubuntu:{
+  before:['<span lang="bn">লো</span> (yellow) needs more than its two columns and runs into <span lang="bn">বা</span>. The others are narrower and leave holes.',
+   '<span lang="bn">বাং</span>, <span lang="bn">লা</span> and <span lang="bn">দে</span> are narrower than their columns and leave holes. <span lang="bn">শ</span> (yellow) is wider and sticks out at the end.',
+   '<span lang="bn">জ্ঞ</span> should be one shape. Drawn one by one, <span lang="bn">জ</span> and <span lang="bn">ঞ</span> (yellow) show the hasanta that should join them and run into each other.',
+   '<span lang="bn">আ</span> (yellow) is twice as wide as its column and runs into <span lang="bn">মা</span>.',
+   'This one comes out almost right, because Ubuntu keeps a letter and its vowel signs together.',
+   'In a whole line, wide letters overlap, narrow ones leave holes, and the line along the top is torn everywhere.'],
+  now:f=>f.length>1?'The changed terminal draws every word in one go, over exactly the columns it had before.':`The changed terminal draws the whole word in one go, over the same ${f[0].n} columns as before. The letters stretch or move a little to fill them.`}};
+const lead={mac:'Apple’s Terminal takes the right shapes from the font but ignores how wide they are. It gives each shape as many columns as there are characters up to the next one. ',ubuntu:'Ubuntu’s terminal draws every letter alone, with its vowel signs, from the left edge of its column. '};
+
+const put=(e,x,y,sx,sy)=>{e.style.transform=`translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${sx.toFixed(5)},${sy.toFixed(5)})`};
+let places=[],told='';
+function build(){
+ const W=svg.clientWidth;if(!W)return;
+ const rows=items[st.w],many=rows.length>1,umax=Math.min(W/7.3,112),H=30+1290*umax/C+.62*umax+34;
+ const show=Math.max(...rows.map(f=>f.reach))+.8,u=Math.min(W/show,umax),k=u/C;
+ let h='';places=[];
+ const each=many?(H-10)/rows.length:H;
+ rows.forEach((f,r)=>{
+  const used=Math.max(f.n,f.reach),x0=(W-used*u)/2,ch=many?0:.62*u,tall=1290*k+(many?0:ch+34),top=r*each+(each-tall)/2+(many?0:14),yb=top+960*k,bot=yb+310*k;
+  const a=-Math.floor(x0/u),b=Math.floor((W-x0)/u);
+  h+=`<g class="grid"><rect class="own" x="${x0.toFixed(1)}" y="${top.toFixed(1)}" width="${(f.n*u).toFixed(1)}" height="${(bot-top).toFixed(1)}"/><g>${cols(x0,u,a,-1,top,bot,'far')}${cols(x0,u,0,f.n,top,bot,'col')}${cols(x0,u,f.n+1,b,top,bot,'far')}</g></g>`;
+  h+=`<g class="pc">${f.print.g.map((p,i)=>`<g${f.before[i][1]!==1&&!many?' class="odd"':''}><path d="${S[p[0]]}"/></g>`).join('')}</g>`;
+  h+=`<g class="mac">${f.mac.map(p=>path(p[0],x0+p[1]*k,yb+p[2]*k,k)).join('')}</g>`;
+  h+=`<g class="ub">${f.ubefore.map(q=>`<g${!many&&(q[3]>q[1]*C*1.1||q[2].endsWith('্'))?' class="odd"':''}>${glyphs(q[4],x0+q[0]*u,yb,k)}</g>`).join('')}</g>`;
+  h+=`<g class="ubn">${f.ubuntu.map(w=>glyphs(w.g,x0+w.col*u,yb,k)).join('')}</g>`;
+  if(!many){
+   const size=Math.max(15,Math.min(24,u*.24)),tags=f.before.map((q,i)=>{const x=bb(f.print.g[i][0]);return[x0+(q[0]+(x[0]+x[1])/2)*k,q[1]]}).filter(q=>q[1]!==1);
+   tags.forEach((q,i)=>{const p=tags[i-1];if(p&&Math.abs(q[0]-p[0])<size){const m=(q[0]+p[0])/2;p[0]=m-size*.6;q[0]=m+size*.6}}); /* two numbers at the same place stand side by side */
+   h+=`<g class="tags">${tags.map(q=>`<text class="tag" style="font-size:${size.toFixed(0)}px" x="${q[0].toFixed(1)}" y="${(top-3).toFixed(1)}">${q[1]}</text>`).join('')}</g>`;
+   h+=cells(f,x0,bot+8,u,ch,k*.5)+`<text class="hint" x="${(x0+f.n*u/2).toFixed(1)}" y="${(bot+ch+27).toFixed(1)}">what the computer stores</text>`;
+  }
+  const xp=x0+(f.n*C-f.print.w)/2*k,L=f.mac.filter(m=>m.length===3);
+  places.push(f.print.g.map((p,i)=>{
+   const n=f.pair[i],q=f.print.g[f.pair.indexOf(n)],s=bb(q[0]),m=L[n],t=bb(m[0]),sx=(t[1]-t[0])/(s[1]-s[0]); /* q: the letter itself, for a dot below it */
+   return{browser:[xp+p[1]*k,yb+p[2]*k,k,k],before:[x0+f.before[i][0]*k,yb+p[2]*k,k,k],now:[x0+(m[1]+t[0]+(p[1]-q[1]-s[0])*sx)*k,yb+p[2]*k*1.06,k*sx,k*1.06]}}));
+ });
+ svg.setAttribute('viewBox',`0 0 ${W} ${H.toFixed(0)}`);svg.style.height=H.toFixed(0)+'px';svg.innerHTML=h;
+}
+function look(v=st.v){ /* v: what the letters show; the text always goes with the switches */
+ svg.dataset.s=st.o+'-'+v;
+ svg.querySelectorAll('.pc').forEach((r,j)=>r.querySelectorAll('g').forEach((e,i)=>{put(e,...places[j][i][st.o==='mac'?v:'browser'])}));
+ const f=items[st.w],t=st.v==='browser'?say.browser():st.v==='now'?say[st.o].now(f):lead[st.o]+(st.o==='mac'&&f.length<2&&f[0].before.some(q=>q[1]!==1)?'The yellow numbers show where that is not 1. ':'')+say[st.o].before[st.w];
+ const h=`<b><span lang="bn">${f.map(r=>r.t).join(', ')}</span>, ${mean[st.w]}.</b> `+t;if(h!==told)$('say').innerHTML=told=h;
+ svg.setAttribute('aria-label',`${mean[st.w]} ${st.v==='browser'?'in a browser: whole':(st.o==='mac'?'in Terminal on the Mac, ':'in Ubuntu’s terminal, ')+(st.v==='before'?'before the fix: broken':'after the fix: whole')}`);
+}
+const still=f=>{svg.classList.add('still');f();svg.getBoundingClientRect();svg.classList.remove('still')};
+const again=v=>still(()=>{build();look(v)});
+let intro=0;
+for(const[id,key]of[['words','w'],['os','o'],['view','v']])$(id).addEventListener('change',e=>{clearTimeout(intro);st[key]=key==='w'?+e.target.value:e.target.value;if(key==='w')again();else look()});
+for(const n of['w','o','v']){const c=document.querySelector(`input[name=${n}]:checked`);if(c)st[n]=n==='w'?+c.value:c.value}
+let last=0;const seen=new ResizeObserver(()=>{if(svg.clientWidth!==last){last=svg.clientWidth;again()}});seen.observe(svg);last=svg.clientWidth;again();
+if(st.v==='before'&&st.o==='mac'&&!matchMedia('(prefers-reduced-motion:reduce)').matches){again('browser');intro=setTimeout(()=>look(),900)}
+setTimeout(()=>$('say').setAttribute('aria-live','polite'),1200); /* from now on a new text is read out */
+/* a browser may bring back earlier choices after a reload, without telling the page */
+addEventListener('pageshow',()=>setTimeout(()=>{let d=0;for(const n of['w','o','v']){const c=document.querySelector(`input[name=${n}]:checked`),v=c&&(n==='w'?+c.value:c.value);if(c&&v!==st[n]){st[n]=v;d=1}}if(d){clearTimeout(intro);again()}}));
+
+/* ---- the smaller figures ---- */
+const sci=D.words[2],love=D.words[0],who=D.words[4],E=D.extra;
+const film=(W,body,h=1290)=>{const u=Math.min(W/7,78),k=u/C,x0=u*.5,H=h*k+26;return[H,cols(x0,u,0,6,0,H,'col')+body({u,k,x0,H,y:13+960*k})]};
+const cursor=(x,y,k,c)=>`<rect x="${x.toFixed(1)}" y="${(y-790*k).toFixed(1)}" width="${Math.max(3,90*k).toFixed(1)}" height="${(960*k).toFixed(1)}" class="${c}"/>`;
+/* a word with a yellow block behind a part of it: there the letters are drawn once more in dark */
+const block=(id,x,w,y,k,g)=>{const r=`x="${x.toFixed(1)}" y="${(y-900*k).toFixed(1)}" width="${w.toFixed(1)}" height="${(1150*k).toFixed(1)}"`;return`${g}<clipPath id="${id}"><rect ${r}/></clipPath><g clip-path="url(#${id})"><rect ${r} class="hold"/>${g.replaceAll('<path ','<path class="on" ')}</g>`};
+const figs={
+ order(W){const u=Math.min(64,W/4),k=u/C,x=W/2,h=u*.78,t=who.typed,p=who.print,kk=k*1.05,px=x-p.w*kk/2,yb=h+66+700*kk;
+  const mid=i=>{const b=bb(p.g[i][0]);return px+(p.g[i][1]+(b[0]+b[1])/2)*kk};
+  const l=(a,b,c)=>`<path d="M${a} ${h+5}C${a} ${h+36} ${b} ${h+24} ${b} ${h+54}" style="fill:none;stroke:var(--${c});stroke-width:2"/>`;
+  return[yb+10,[0,1].map(i=>`<rect x="${x+(i-1)*u+1.5}" y="0" width="${u-3}" height="${h}" rx="3" class="cell"/>`+typed(t[i],x+(i-.5)*u,h/2,k*.5)).join('')+l(x-.5*u,mid(1),'soft')+l(x+.5*u,mid(0),'hot')+path(p.g[0][0],px+p.g[0][1]*kk,yb,kk,'hot')+path(p.g[1][0],px+p.g[1][1]*kk,yb,kk)]},
+ joint(W){const u=Math.min(64,W/4),k=u/C,x=W/2,h=u*.78,kk=k*1.05,j=E.joint,yb=h+66+700*kk;
+  return[yb+10,E.typed3.map((t,i)=>`<rect x="${x+(i-1.5)*u+1.5}" y="0" width="${u-3}" height="${h}" rx="3" class="cell"/>`+typed(t,x+(i-1)*u,h*(i===1?.76:.5),k*.5)+`<path d="M${x+(i-1)*u} ${h+5}C${x+(i-1)*u} ${h+34} ${x+(i-1)*14} ${h+26} ${x+(i-1)*14} ${h+54}" style="fill:none;stroke:var(--hot);stroke-width:2"/>`).join('')+glyphs(j.g,x-j.w*kk/2,yb,kk)]},
+ width(W){const n=E.wide.length,step=Math.min(W/n,84),u=step/1.95,k=u/C,y=44+800*k,H=y+150*k+66;
+  return[H,E.wide.map((l,i)=>{const x=i*step+2,id='clip'+i;return`<rect x="${x}" y="30" width="${u}" height="${(y-30+150*k).toFixed(1)}" class="cell"/><clipPath id="${id}"><rect x="${x-20}" y="0" width="${u+20}" height="${H}"/></clipPath>${glyphs(l.g,x,y,k,'hot')}<g clip-path="url(#${id})"><rect x="${x}" y="30" width="${u}" height="${(y-30+150*k).toFixed(1)}" class="cell"/>${glyphs(l.g,x,y,k)}</g>`+`<text x="${x}" y="${(y+150*k+22).toFixed(1)}" class="num" style="text-anchor:start">${(l.w/C).toFixed(1)}</text>`}).join('')+`<text x="2" y="${(y+150*k+44).toFixed(1)}" class="soft" style="font-size:15px">columns wide</text>`]},
+ count(W){const u=Math.min(36,W/8.7),k=u/C,x0=u*.2,y=44+960*k,b=y+230*k;
+  return[b+40,`<rect x="${x0}" y="40" width="${8*u}" height="${(b-40).toFixed(1)}" class="cell"/>`+cols(x0,u,0,8,40,b,'col')+glyphs(love.mac,x0,y,k)+cursor(x0+4*u,y,k,'hot')+cursor(x0+8*u,y,k,'soft')+text(x0+4*u,b+21,'zsh: 4','num hot')+`<text x="${(x0+8*u+6).toFixed(1)}" y="${(b+21).toFixed(1)}" class="num" style="text-anchor:end">Terminal: 8</text>`]},
+ m1:W=>film(W,({u,k,x0,H})=>cells(sci,x0,H/2-u*.42,u,u*.84,k*.62)),
+ m2:W=>film(W,({u,k,x0,y,H})=>{const w=sci.print.w*k,yy=y+130*k;return glyphs(sci.print.g,x0,y,k)+`<path d="M${x0} ${yy-5}v10M${x0} ${yy}h${w}M${x0+w} ${yy-5}v10" style="fill:none;stroke:var(--hot);stroke-width:2"/>`+text(x0+w/2,yy+20,'4.2 columns','num hot')}),
+ m3:W=>film(W,({u,k,x0,y})=>`<rect x="${x0}" y="${(y-690*k).toFixed(1)}" width="${(sci.macink[0]*k).toFixed(1)}" height="${(730*k).toFixed(1)}" class="front"/>`+glyphs(sci.mac.filter(m=>m.length===3),x0,y,k)),
+ m4:W=>film(W,({u,k,x0,y})=>glyphs(sci.mac.filter(m=>m.length===3),x0,y,k)+glyphs(sci.mac.filter(m=>m.length===4),x0,y,k,'hot')),
+ m5:W=>film(W,({u,k,x0,y})=>block('block-mac',x0+5*u,u,y,k,glyphs(sci.mac,x0,y,k))),
+ m6:W=>film(W,({u,k,x0,y})=>glyphs(sci.mac,x0,y,k)+cursor(x0+4*u,y,k,'hot')+cursor(x0+6*u,y,k,'soft')+text(x0+4*u,y+300*k,'before: 4','num hot')+text(x0+6*u,y+300*k,'now: 6','num')),
+ u1:W=>film(W,({u,k,x0,H})=>cells(sci,x0,H/2-u*.42,u,u*.84,k*.62)+`<rect x="${(x0-3).toFixed(1)}" y="${(H/2-u*.42-6).toFixed(1)}" width="${(6*u+6).toFixed(1)}" height="${(u*.84+12).toFixed(1)}" rx="6" style="fill:none;stroke:var(--hot);stroke-width:2.5"/>`),
+ u2:W=>film(W,({u,k,x0,y})=>glyphs(sci.print.g,x0,y,k,p=>p[3]===2?'hot':'')),
+ u3:W=>film(W,({u,k,x0,y})=>glyphs(sci.ubuntu[0].g,x0,y,k)),
+ u4:W=>film(W,({u,k,x0,y})=>{const w=sci.ubuntu[0],e=w.edges;return block('block-ubuntu',x0+e[1]*k,(e[2]-e[1])*k,y,k,glyphs(w.g,x0,y,k))}),
+ u5:W=>film(W,({u,k,x0,y})=>glyphs(sci.ubuntu[0].g,x0,y,k)+cursor(x0+3*u,y,k,'hot')+cursor(x0+6*u,y,k,'soft')+text(x0+3*u,y+300*k,'before: 3','num hot')+text(x0+6*u,y+300*k,'now: 6','num'))};
+document.querySelectorAll('svg[data-fig]').forEach(s=>{let was=0;const go=()=>{const W=s.clientWidth;if(!W||W===was)return;was=W;const[h,b]=figs[s.dataset.fig](W);const row=s.closest('.four'),all=row&&row.clientWidth>W*1.5?216:h; /* figures that stand side by side end at the same height */s.setAttribute('viewBox',`0 ${Math.min(0,h-all).toFixed(0)} ${W} ${all.toFixed(0)}`);s.style.height=all.toFixed(0)+'px';s.innerHTML=b};const ro=new ResizeObserver(go);ro.observe(s);go()});
+}
+</script>
+</body>
+</html>

@@ -76,6 +76,10 @@ Keep the folder `terminal-font-bugs`. In this folder, type:
 
 ## What was wrong
 
+[`docs/page/index.html`](https://github.com/ehzawad/terminal-font-bugs/blob/main/docs/page/index.html) shows the problem, the cause and
+both fixes step by step, with words that you can switch between before and after. GitHub displays only the source of such a page, so
+clone branch `main` and open the file in a browser. Here is the short version.
+
 A terminal is a grid. Every character gets a fixed number of columns, and programs rely on that to know where the cursor is.
 That suits English: one letter, one column, and it never moves or changes its shape. Arabic letters do change their shape, but
 each keeps a column and its place in the row, so most of it survives (in the picture only the first letter of the row is lost).
@@ -107,7 +111,7 @@ two things break:
 
 | branch | what it holds |
 |---|---|
-| `main` | the font, its generator, tests |
+| `main` | the font, its generator, tests, and the page that explains it all (`docs/page`) |
 | `macos` | installer for macOS Terminal.app: `mac/install`, undo with `mac/uninstall` |
 | `ubuntu` | installer for Ubuntu's terminals and Neovim: `ubuntu/install`, undo with `ubuntu/uninstall` |
 
@@ -195,6 +199,7 @@ an open Terminal.
 
 ## Licence
 
-The code is under the MIT licence (`LICENSE`). Fonts are not: the ones in `font/`, and any that `font/build.py` makes, are derived from
-Noto Sans Bengali and stay under the SIL Open Font License (`font/OFL.txt`), as that licence demands. On branch `ubuntu`, the
+The code is under the MIT licence (`LICENSE`). Fonts are not: the ones in `font/`, any that `font/build.py` makes, and
+the letter shapes in `docs/page/letters.js` are derived from Noto Sans Bengali and stay under the SIL Open Font License
+(`font/OFL.txt`), as that licence demands. On branch `ubuntu`, the
 terminal library VTE and the changes to VTE and bash stay under the licences of those projects; `ubuntu/README.md` there lists them.
