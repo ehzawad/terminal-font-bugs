@@ -17,7 +17,7 @@ mkdir -p $home ${font:h}
 [[ -e $home/terminal-settings-before.plist ]] || { defaults export com.apple.Terminal $home/terminal-settings-before.plist; say "saved a copy of your Terminal settings in $home" }
 cmp -s $root/font/BanglaTerminal-Light.ttf $font || { cp $root/font/BanglaTerminal-Light.ttf $font.new; mv -f $font.new $font }; say "font installed"
 for f in bangla-shell patch-zsh make-profile.js; do cp $src/$f $home/$f.new; chmod 755 $home/$f.new; mv -f $home/$f.new $home/$f; done
-if out=$($home/patch-zsh /bin/zsh $home/zsh 2>&1); then
+if out=$($home/patch-zsh /bin/zsh $home/zsh 2>&1 && $home/zsh -fc true 2>&1); then      # (macOS checks a new program when it first starts: half a second that your first window need not wait for)
   say "private copy of zsh ready"
   zsh_env=$HOME/.zshenv; "$src/hook" remove $zsh_env; "$src/hook" add $zsh_env; say "new Terminal windows will use it (a few marked lines in ~/.zshenv)"
 else say "this version of zsh is not supported yet (${out##*$'\n'}); the font still works, but the prompt cursor can drift"; fi

@@ -5,19 +5,18 @@ R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); H=os.path.expandu
 subprocess.run([R+'/mac/hook','add',z+'/.zshenv'],check=True); open(z+'/.zshrc','w').write("PS1='%% '\n")
 E={'HOME':os.path.expanduser('~'),'USER':os.environ['USER'],'LOGNAME':os.environ['USER'],'SHELL':'/bin/zsh','TERM':'xterm-256color','LANG':'en_US.UTF-8','PATH':'/usr/bin:/bin','ZDOTDIR':z,'TERM_PROGRAM':'Apple_Terminal','SHELL_SESSIONS_DISABLE':'1'}
 Q="x=কে; print W=${(m)#x}, login=$options[login], again=${BANGLA_SHELL:-unset}, zero=$0"
-def tty(argv,env,line=Q,t=6):
+def tty(argv,env,line=Q,t=20):
     pid,fd=pty.fork()
     if pid==0: os.execve('/bin/zsh',argv,env)
-    out=b'';end=time.time()+t;sent=False;quiet=time.time()
+    out=b'';end=time.time()+t;sent=False
     while time.time()<end:
         if select.select([fd],[],[],.05)[0]:
             try: b=os.read(fd,65536)
             except OSError: break
             if not b: break
-            out+=b; quiet=time.time()
-        elif time.time()-quiet>.35:
-            if sent or not line: break
-            os.write(fd,line.encode()+b'\r'); sent=True; quiet=time.time()
+            out+=b
+        if line and not sent and b'% ' in out: os.write(fd,line.encode()+b'\r'); sent=True
+        if sent and re.search(rb'W=\d, .*zero=\S+\r?\n',out): break
     try: os.kill(pid,9)
     except OSError: pass
     os.waitpid(pid,0); return out.decode('utf8','replace')
