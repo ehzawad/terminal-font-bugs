@@ -24,11 +24,13 @@ on run argv
         if name of default settings is mine then set default settings to oldDefault
         if name of startup settings is mine then set startup settings to oldStartup
         repeat with w in windows
-          repeat with t in tabs of w
-            try
-              if name of current settings of t is mine then set current settings of t to oldDefault
-            end try
-          end repeat
+          try -- (there are windows without tabs)
+            repeat with t in tabs of w
+              try
+                if name of current settings of t is mine then set current settings of t to oldDefault
+              end try
+            end repeat
+          end try
         end repeat
         delete settings set mine
         if exists settings set mine then error "the profile " & mine & " is still there"

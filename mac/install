@@ -57,17 +57,20 @@ on run argv
     if name of default settings is theOld then set default settings to settings set theName
     if name of startup settings is theOld then set startup settings to settings set theName
     repeat with i from (count windows) to 1 by -1
-      repeat with t in tabs of window i
-        try
-          set used to name of current settings of t
-          if used is theCopy and known is not {} and known does not contain (id of window i as text) then
-            close window i saving no
-            exit repeat
-          else if used is in {theCopy, theOld, theSource, theName} then
-            my change(t, settings set theName)
-          end if
-        end try
-      end repeat
+      try -- (there are windows without tabs)
+        set w to window i
+        repeat with t in tabs of w
+          try
+            set used to name of current settings of t
+            if used is theCopy and known is not {} and known does not contain (id of w as text) then
+              close w saving no -- the window that the import has opened
+              exit repeat
+            else if used is in {theCopy, theOld, theSource, theName} then
+              my change(t, settings set theName)
+            end if
+          end try
+        end repeat
+      end try
     end repeat
     if exists settings set theOld then delete settings set theOld
   end tell
