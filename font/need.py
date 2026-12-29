@@ -1,13 +1,13 @@
-"""need.py words.txt... : where do letters have to stand, and do they have a glyph for that place? Follows the rules of build.py in plain Python, for real words (finished, half typed, cut off by the end of a row) and for words put together
+"""need.py [options of build.py] words.txt... : where do letters have to stand, and do they have a glyph for that place? Follows the rules of build.py in plain Python, for real words (finished, half typed, cut off by the end of a row) and for words put together
 from real syllables; on their own and right behind a digit, where the room that a word does not use goes elsewhere"""
 import os,sys,re,collections,random
-files=sys.argv[1:]; sys.argv=['build.py','x']; src=open(os.path.dirname(os.path.abspath(__file__))+'/build.py',encoding='utf8').read(); exec(compile(src[:src.index('TABLES=[]')],'b','exec'))
+files=[f for f in sys.argv[1:] if f.endswith('.txt')]; sys.argv=['build.py',*(a for a in sys.argv[1:] if a not in files),'x']; src=open(os.path.dirname(os.path.abspath(__file__))+'/build.py',encoding='utf8').read(); exec(compile(src[:src.index('TABLES=[]')],'b','exec'))
 def split(w):
     out=[]; i=0
     while i<len(w):
         n=ROOT; best=None; j=i
         while j<len(w) and w[j] in n.kids: n=n.kids[w[j]]; j+=1; best=(j,n)
-        if best and best[1].S is not None and len(best[1].text)>1: out.append(('S',best[1].text)); i=best[0]
+        if best and best[1].S is not None and (A.vte or len(best[1].text)>1): out.append(('S',best[1].text)); i=best[0]
         elif cm.get(ord(w[i])) in SGL: out.append(('U',w[i])); i+=1
         else: return None
     return out
@@ -21,10 +21,10 @@ def shape_of(t,x):
         if i in SLOT: s=SLOT[i]
         elif i in LETTER: o.append((LETTER[i],s)); s=0
     return tuple(o),c
-def places(sy,digit=False):
+def places(sy,digit=False,offer=0):
     """yields (kind, characters, width level, wanted place against the syllable's own column, gap, line across the gap, place it gets), and ('run', steps, place) where the line of a syllable has to run on behind its last letter"""
-    q=[(t,x)+shape_of(t,x) for t,x in sy]; cols=sum(c for *_,c in q); w12=sum(round(natural(p[0])/CELL*12) for _,_,ls,_ in q for p,_ in ls); hang=HANG if digit else 0; k=pick_level(cols,w12+hang//2)
-    room=24*cols-hang-sum(steps(p[0],k) for _,_,ls,_ in q for p,_ in ls); raw=decide(room,sum(s for _,_,ls,_ in q for _,s in ls)); d=udec(k,raw); g0=DEC[d][0]; pen=0 if digit else DEC[d if A.vte else raw][1]; col=0; on=False; first=True; last=None
+    q=[(t,x)+shape_of(t,x) for t,x in sy]; cols=sum(c for *_,c in q); w12=sum(round(natural(p[0])/CELL*12) for _,_,ls,_ in q for p,_ in ls); hang=HANG if digit else 0; k,took=fit(cols,w12+hang//2,HANG+6*offer); took=2*math.ceil(took/2) if offer else 0
+    room=24*cols-hang+took-sum(steps(p[0],k) for _,_,ls,_ in q for p,_ in ls); raw=decide(room,sum(s for _,_,ls,_ in q for _,s in ls)); d=udec(k,raw); g0=DEC[d][0]; pen=0 if digit else DEC[raw][1]; col=0; on=False; first=True; last=None
     for t,x,ls,c in q:
         if t=='S': yield 'jump',x,k,pen-24*col,0,False,pen-24*col
         for p,s in ls:
@@ -49,13 +49,13 @@ if __name__=='__main__':
         fake.append(s)
     everything=collections.defaultdict(lambda:[0,0]); ends=collections.defaultdict(lambda:[999,-999]); far=[0,0]
     for name,L in(('real words',real),('beginnings of real words',typed),('ends of real words',cut),('60,000 made-up words',fake)):
-        for how,digit in(('',False),(' behind a digit',True)):
+        for how,digit,offer in(('',False,0),(' behind a digit',True,0),*(((' with a quarter column more',False,1),(' with two quarters more',False,2)) if A.vte else ())):
             if how and len(L)==60000: continue
             runs=collections.defaultdict(list); per=collections.defaultdict(list); jumps=[]; step=collections.Counter(); out=collections.Counter(); n=0
             for s in L:
                 if sum(width(x) for _,x in s)>24: continue
                 n+=1; miss=0
-                for t,x,k,o,g,b,at in places(s,digit):
+                for t,x,k,o,g,b,at in places(s,digit,offer):
                     if t=='jump': jumps.append(o); continue
                     if t=='run': runs[x].append(o); continue
                     per[k].append(o); miss=max(miss,abs(o-at),key=abs); step[k]+=o-at==1

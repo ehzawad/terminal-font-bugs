@@ -142,7 +142,7 @@ class Checker:
             elif s.noto: s.apart.setdefault(w,0)
             a,z=col[at]*C,col[to]*C; s.worst['sticks out left']=max(s.worst['sticks out left'],a-L[0][0]); s.worst['sticks out right']=max(s.worst['sticks out right'],L[-1][0]+L[-1][1]-z)
             out=a-3-(0 if m.start()>0 and re.match(PLAIN,text[m.start()-1]) else s.meta.get('hang',0)*ST)      # a word with little room may reach into the space in front of it, but not into a digit
-            if L[0][0]<out or L[-1][0]+L[-1][1]>z+.13*C: s.bad('bounds' if L[0][0]<out or L[-1][0]+L[-1][1]-z+(col[to]-L[-1][9])*wider>.13*C else ROUNDED,raw,'%s covers %.2f..%.2f of columns 0..%d'%(w,(L[0][0]-a)/C,(L[-1][0]+L[-1][1]-a)/C,(z-a)/C))
+            if L[0][0]<out or L[-1][0]+L[-1][1]>z+.13*C: s.bad('bounds' if L[0][0]<out or L[-1][0]+L[-1][1]-z+(col[to]-L[-1][9])*wider>.13*C else ROUNDED,raw,'%s covers %.2f..%.2f of columns 0..%d'%(w,(L[0][0]-a)/C,(L[-1][0]+L[-1][1]-a)/C,round((z-a)/C)))
             if col[to]-col[at]<=LONGEST and s.cell==s.made and unicodedata.category(w[0])=='Lo' and w[0]!=ZWJ:
                 before,after=(L[0][0]-a)/ST,(z-L[-1][0]-L[-1][1])/ST; joined=m.start()>0 and re.match(PLAIN,text[m.start()-1])
                 s.worst['steps behind a word']=max(s.worst['steps behind a word'],0 if joined or before>s.meta['front']-4 else after)

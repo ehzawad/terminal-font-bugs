@@ -13,14 +13,14 @@ from hbdraw import Font,hb,P,U
 from clusters import *
 import ttf,aat
 from aat import SETMARK,STAY
-ap=argparse.ArgumentParser(); ap.add_argument('--src',default=os.path.expanduser('~/Library/Fonts/NotoSansBengali[wdth,wght].ttf')); ap.add_argument('--cell',type=float,default=618.164,help='column width, 1000 = font size'); ap.add_argument('--weight',type=float,default=300)
+ap=argparse.ArgumentParser(); ap.add_argument('--src',default=os.path.expanduser('~/Library/Fonts/NotoSansBengali[wdth,wght].ttf')); ap.add_argument('--cell',type=float,default=618.164,help='column width, 1000 = font size'); ap.add_argument('--weight',type=int,default=300,help='weight of the letters in print that everything is measured against, one of WG below')
 ap.add_argument('--stem',type=float,default=53); ap.add_argument('--head',type=float,default=49); ap.add_argument('--tall',type=float,default=1.06,help='letter height against the source design'); ap.add_argument('--style',default='Light'); ap.add_argument('--usweight',type=int,default=300); ap.add_argument('--family',default='Bangla Terminal')
-ap.add_argument('--gapmax',type=int,help='widest gap between letters, 1/24 column (3; 5 with --vte)'); ap.add_argument('--inner',type=int,default=1,choices=(0,1,2),help='room inside a syllable (before া, after ে) in halves of the room between syllables'); ap.add_argument('--after',type=int,default=2,help='room behind a word, 1/24 column; what else a word does not use goes in front of it ...'); ap.add_argument('--front',type=int,default=54,help='... up to this much, beyond that both ends share'); ap.add_argument('--aim',type=float,default=1.06,help='the letter width every word aims at, against print. 1.06 with letters 1.06 times as tall is exactly the shape in print'); ap.add_argument('--hang',type=int,default=8,help='how far a word with little room may reach into the space in front of it, 1/24 column'); ap.add_argument('--bottom',type=int,default=-228); ap.add_argument('--top',type=int,default=936); ap.add_argument('--asc',type=int,default=952); ap.add_argument('--desc',type=int,default=-241); ap.add_argument('--vte',action='store_true',help='for the changed VTE library, which draws a word as a whole (see ubuntu/): single letters are placed like syllables, invisible joiners take no column, U+E000 behind a tight word gives it a quarter column more room, and x-height and cap height are the two edges of the top line'); ap.add_argument('--jobs',type=int,default=3); ap.add_argument('--stats',action='store_true'); ap.add_argument('--map',help='write what every glyph is, for tests/check.py'); ap.add_argument('out'); A=ap.parse_args()
+ap.add_argument('--inner',type=int,default=1,choices=(0,1,2),help='room inside a syllable (before া, after ে) in halves of the room between syllables'); ap.add_argument('--after',type=int,default=2,help='room behind a word, 1/24 column; what else a word does not use goes in front of it ...'); ap.add_argument('--front',type=int,default=54,help='... up to this much, beyond that both ends share'); ap.add_argument('--aim',type=float,help='the letter width every word aims at, against print (1.06; 1.10 with --vte). The same as --tall is exactly the shape in print'); ap.add_argument('--hang',type=int,default=8,help='how far a word with little room may reach into the space in front of it, 1/24 column (not with --vte)'); ap.add_argument('--bottom',type=int,default=-228); ap.add_argument('--top',type=int,default=936); ap.add_argument('--asc',type=int,default=952); ap.add_argument('--desc',type=int,default=-241); ap.add_argument('--vte',action='store_true',help='for the changed VTE library, which draws a word as a whole (see ubuntu/): single letters are placed like syllables, invisible joiners take no column, U+E000 behind a tight word gives it a quarter column more room, and x-height and cap height are the two edges of the top line'); ap.add_argument('--jobs',type=int,default=3); ap.add_argument('--stats',action='store_true'); ap.add_argument('--map',help='write what every glyph is, for tests/check.py'); ap.add_argument('out'); A=ap.parse_args()
 JOINER[0]=0 if A.vte else 1; REPH_ON+=[*NUK[:2],'ম্ব'] if A.vte else []; t0=time.time(); CELL=A.cell; HT0=615; HT=HT0*A.tall; NONE=0xffff; DELETED=0xffff
 STEP=CELL/24; UNIT=52; UPEM=round(1000*UNIT/STEP); SCALE=UNIT/STEP      # letter widths, gaps and positions are whole steps of 1/24 column, and a step is a whole number of font units, so nothing is ever rounded on the way
 WIDER=max([26]+[round(CELL*pt/1000)*1000/pt-CELL for pt in range(10,49)])      # Terminal rounds its column to whole points: at 17 points SF Mono gets 11 instead of 10.51. So a real column can be this much wider than CELL, and the lines between letters have to hold all the same
 if A.vte: WIDER=9                                             # there every letter stands where it should, to a quarter of a pixel
-LEV=[.55]+[round(.66*(1.22/.66)**(i/6),3) for i in range(7)] if A.vte else [.55,.70,.86,.95,1.02,A.aim,1.10,1.16]; TOPLEV=len(LEV)-1  # letter widths a word can choose from
+AIM=A.aim or (1.10 if A.vte else 1.06); LEV=[.58,.68,.76,.86,.95,1.03,AIM,1.16] if A.vte else [.55,.70,.86,.95,1.02,AIM,1.10,1.16]; TOPLEV=len(LEV)-1  # letter widths a word can choose from
 # ---------------------------------------------------------------- source design
 hb.hb_font_get_nominal_glyph.restype=C.c_int; hb.hb_font_get_nominal_glyph.argtypes=[P,C.c_uint32,C.POINTER(U)]
 WG=[100,140,180,200,220,240,260,280,300,320,340,360,380,420,460,500,560,620,700,800,900]
@@ -42,9 +42,9 @@ def bar(wdth,wght):
 @lru_cache(None)
 def stem(wdth,wght): f=inst(wdth,wght); x=crossings(f.glyph(nominal(f,'া')),1,200); return x[-1]-x[0]
 def pick_weight(wdth,sq,tone): return min(WG,key=lambda w:abs(stem(wdth,w)*sq**.45-A.stem*tone))   # widening thickens uprights but not bars: meet in the middle
-REF=inst(100,300)
+REF=inst(100,A.weight)
 def advance(f,t): return sum(g[2] for g in f.shape(t))
-SAMPLE='কমনরতদসলবহআ'; NARROW=[(w,advance(inst(w,300),SAMPLE)/advance(REF,SAMPLE)) for w in [62.5+2.5*i for i in range(16)]]
+SAMPLE='কমনরতদসলবহআ'; NARROW=[(w,advance(inst(w,A.weight),SAMPLE)/advance(REF,SAMPLE)) for w in [62.5+2.5*i for i in range(16)]]
 def level(s):
     """design width, sideways stretch and weight for letters s times their natural width"""
     wd,r=min(NARROW,key=lambda q:abs(q[1]-s)) if s<1 else (100,1.0); return wd,s/r,pick_weight(wd,s/r,min(1,max(.84,s**.35)))
@@ -172,7 +172,7 @@ def meet(P,Q):
 @lru_cache(None)
 def fused(l,ms):
     """which marks of this letter belong to the same drawing: those that touch it (or each other), and all below it when the whole has to be squeezed"""
-    w=natural(l); near=[]; fy=vertical(*bar(100,300)); at=lambda q:flat([move(c,1,w+q[1],q[2]) for c in REF.glyph(q[0])]); shapes=[flat(REF.glyph(l[0]))]; todo=list(range(len(ms)))
+    w=natural(l); near=[]; fy=vertical(*bar(100,A.weight)); at=lambda q:flat([move(c,1,w+q[1],q[2]) for c in REF.glyph(q[0])]); shapes=[flat(REF.glyph(l[0]))]; todo=list(range(len(ms)))
     while True:
         hit=[j for j in todo if any(meet(at(ms[j]),s) for s in shapes)]
         if not hit: break
@@ -188,11 +188,11 @@ def draw_mark(m,k,dy):
     ks=[ymap(move(c,sx,0,dy),fy) for c in f.glyph(m)]; lo,hi=heights(ks); return clamp(ks,min(275,hi)) if lo<A.bottom or hi>A.top else ks
 def boxed(ch,box=CELL,cx=None,mark=False):
     """a character on its own, inside its own column"""
-    f=inst(100,min(WG,key=lambda w:abs(w-A.weight))); ks=f.glyph(nominal(f,ch))
+    f=REF; ks=f.glyph(nominal(f,ch))
     if A.vte and ch in SPLIT: a,b=(nominal(f,c) for c in SPLIT[ch]); ks=[*f.glyph(a),*(move(k,1,hb.hb_font_get_glyph_h_advance(f.font,a)/64) for k in f.glyph(b))]      # ো and ৌ without the dotted circle that Noto draws between their halves: they stand alone where a line of the terminal breaks in front of them
     xs=[c[i] for k in ks for c in k for i in range(1,len(c),2)]
     if not xs: return []
-    w=max(xs)-min(xs); s=min(1,(box-40)/w) if not mark else 1; mid=(min(xs)+max(xs))/2*s; fy=vertical(*bar(100,300)); return clamp([ymap(move(k,s,(box/2 if cx is None else cx)-mid),fy) for k in ks])
+    w=max(xs)-min(xs); s=min(1,(box-40)/w) if not mark else 1; mid=(min(xs)+max(xs))/2*s; fy=vertical(*bar(100,A.weight)); return clamp([ymap(move(k,s,(box/2 if cx is None else cx)-mid),fy) for k in ks])
 # ---------------------------------------------------------------- glyph list
 G=[]; cm={}; POOL=[]
 def add(adv=0,art=None): G.append([adv,art]); return len(G)-1
@@ -213,7 +213,7 @@ for c in range(0x0980,0x0a00):                               # every character o
 for c in COMPOSED.values(): cm.setdefault(ord(c),add(CELL,[]))
 for c in(0x0964,0x0965): cm[c]=add(CELL,boxed(chr(c),cx=CELL*.34))
 for c in(0x200c,0x200d): cm[c]=add(CELL*JOINER[0],[])
-ROOM=[add(),add()] if A.vte else []                         # a quarter column more for a tight word: offered, taken
+ROOM=[add() for _ in range(4)] if A.vte else []             # a quarter column (6 steps) more for a tight word: offered | 2, 4, 6 steps of it taken
 if A.vte: MARGIN=70; cm[0xe000]=ROOM[0]; cm[0xe001]=add(0,[[('M',0,0)]])
 gl=lambda t:tuple(cm[ord(x)] for x in t)
 # syllables of more than one character: typed spelling -> shown spelling
@@ -266,57 +266,41 @@ def place(t):
     keeps its column even when a highlight begins or ends between them. Otherwise (কি, কো) the last character with a column: Terminal gives the columns in front of a drawing to the colour run of the drawing"""
     b=2 if t[:2] in MERGED else 1; return 0 if len(t)==1 or t in MERGED else b if not width(t[b]) else max(i for i,ch in enumerate(t) if width(ch))
 # ---------------------------------------------------------------- decisions
-GM=A.gapmax or (5 if A.vte else 3)
+HANG=0 if A.vte else A.hang; HUNG=[*range(-HANG,0,3)] or [0]; FAR_OFF=(42,46,51,56,62,69,77,86)
+ROOMS={-2:HUNG[:2],-1:HUNG,0:[*HUNG,1],1:[*HUNG,1,4,7,10,13],2:[*range(1,29,3),32],3:[*range(7,40,3),*FAR_OFF]}      # gap between the letters -> room in front of the first one: what a word can choose from, in steps
+DEC=[(g,p) for g in ROOMS for p in ROOMS[g]]; GMIN,GM=min(ROOMS),max(ROOMS); TIGHT=GM
 def inner(g): return g*A.inner//2                        # room inside a syllable: ে and া stay closer to their letter than syllables to each other
-if A.vte:                                                    # there the library sees what stands next to a word, so the font fills the columns with the letters first
-    def pick_level(cols,w12):
-        """columns and natural width (1/12 columns) of a word -> letter width"""
-        if not w12: return TOPLEV
-        r=cols*12/w12; s=r if r<=1.16 else min(LEV[-1],1.16+.5*(r-1.16)); return max([k for k in range(len(LEV)) if LEV[k]<=s+.012] or [0])
-    GMIN=-3; HANG=0; PADS=[*range(GM//2+2,36,2),*range(38,88,4)]; DEC=[(g,max(0,g-min(g//2,A.after))) for g in range(GMIN,GM+1)]+[(GM,p) for p in PADS]     # (gap, room before the first letter)
-    def decide(room,n):
-        """room (steps) left by n half gaps (two between syllables, A.inner inside one) -> index into DEC. What the gaps do not take goes in front of the word, so that a comma or a question mark stands close behind it: the font cannot see
-        those, because they come from another font. More than A.front steps would tear a hole into the line, so beyond that the end of the word gets its share"""
-        g=2*room//max(n,1)
-        if g<=GM: return max(g,GMIN)-GMIN
-        spare=room-(n-2)*GM//2; p=min(spare-min(spare//2,A.after),max(A.front,spare//2+7)); return min((i for i in range(len(DEC)) if DEC[i][0]==GM),key=lambda i:abs(DEC[i][1]-p))
-    TIGHT=3
-    def edec(k,d): return d
-    def udec(k,d):
-        """the gap sizes each letter width really needs: narrower letters are only chosen when little room is left, so they never get the widest gaps"""
-        if k==TOPLEV: return max(d,-1-GMIN)
-        return min(max(DEC[d][0],-1 if k>=TOPLEV-2 else GMIN),GM if k==TOPLEV-1 else TIGHT)-GMIN
-else:
-    # Words have between 0.8 and 1.7 times the columns that they need in print, and something has to take the difference. What a reader notices first are letters of different sizes next to each other, then uneven gaps, and least of all the
-    # white space between words, which every justified column of a newspaper varies. So a word may leave the usual letter width, the usual gap and its first column, and pays for each: 5 % of width cost as much as 1.5 steps of gap,
-    # 7 steps of empty room in front or 5 steps into the space in front of it. The cheapest mixture wins. Almost all of ordinary text then has letters between 1.02 and 1.10 times their width in print
-    GMIN=-2; HANG=A.hang; TIGHT=GM
-    def toll(g,p): return ((g-1)/1.5)**2+(p/(7 if p>0 else 5))**2
-    def taken(n,g): return (n-2)*(g/2-(.115 if g%2 else 0))      # steps that n half gaps take behind the first letter; an odd gap is rounded down inside a syllable, which is where 23 of 100 are
-    @lru_cache(None)
-    def pick_level(cols,w12):
-        """columns and natural width (1/12 columns) of a word -> letter width"""
-        if not w12: return LEV.index(A.aim)
-        n=(0,2,3)[cols] if cols<3 else round(1.3*cols+.8); best=(9e9,0)      # half gaps in a word of so many columns, as a rule
-        for k,s in enumerate(LEV):
-            for g in range(GMIN,GM+1):
-                room=24*cols-w12*2*s-taken(n,g); p=room-min(A.after,max(0,room))
-                if p>=-HANG-.5: best=min(best,((math.log(s/A.aim)/.05)**2+toll(g,p),k))
-        return best[1]
-    HUNG=[*range(-HANG,0,3)]; DEC=[(g,p) for g,ps in ((-2,HUNG[:2]),(-1,HUNG),(0,(*HUNG,1)),(1,(*HUNG,1,4,7,10,13)),(2,(*range(1,29,3),32)),(3,(*range(7,40,3),42,46,51,56,62,69,77,86))) for p in ps]     # (gap, room before the first letter)
-    @lru_cache(None)
-    def decide(room,n):
-        """room (steps) left by n half gaps (two between syllables, A.inner inside one) -> index into DEC. What the gaps do not take goes in front of the word, so that a comma or a question mark stands close behind it: the font cannot see
-        those, because they come from another font. More than A.front steps would tear a hole into the line, so beyond that the end of the word gets its share"""
-        wide=max(0,room-taken(n,GM)-A.front); best=(9e9,0)
-        for i,(g,p) in enumerate(DEC):
-            rest=room-taken(n,g)-p; best=min(best,((abs(p-A.front-wide/2) if g==GM else 999) if wide else toll(g,min(p,A.front))+((rest/.7)**2 if rest<-.3 else ((rest-A.after)/1.5)**2 if rest>A.after else 0),i))
-        return best[1]
-    SAME={g:min(i for i,q in enumerate(DEC) if q[0]==g) for g,_ in DEC}
-    def edec(k,d):
-        """the decisions a single letter at the end or the start of a word can carry. Narrow letters are only chosen where little room is left. (A word of more than 24 columns is set in pieces, and there a narrow letter can end a piece with more room: it gets the nearest one)"""
-        most=4 if LEV[k]<1 else 16 if LEV[k]<A.aim else 99; g,p=DEC[d]; return d if p<=most else max((i for i,q in enumerate(DEC) if q[1]<=most),key=lambda i:(DEC[i][0]==g,DEC[i][1]))
-    def udec(k,d): return SAME[DEC[d][0]]                # what a single letter has to know inside a word: only the gap
+# Words have between 0.8 and 1.7 times the columns that they need in print, and something has to take the difference. What a reader notices first are letters of different sizes next to each other, then uneven gaps, and least of all the
+# white space between words, which every justified column of a newspaper varies. So a word may leave the usual letter width, the usual gap and its first column, and pays for each: 5 % of width cost as much as 1.5 steps of gap,
+# 7 steps of empty room in front or 5 steps into the space in front of it. The cheapest mixture wins. Almost all of ordinary text then has letters between 1.02 and 1.10 times their width in print.
+# The changed VTE library puts half of the empty room on each side of a word, so there it costs half as much
+SIDES=2 if A.vte else 1
+def toll(g,p): return ((g-1)/1.5)**2+(p/(7*SIDES if p>0 else 5))**2
+def taken(n,g): return (n-2)*(g/2-(.115 if g%2 else 0))          # steps that n half gaps take behind the first letter; an odd gap is rounded down inside a syllable, which is where 23 of 100 are
+@lru_cache(None)
+def fit(cols,w12,reach):
+    """columns and natural width (1/12 columns) of a word, and by how many steps it may be wider than its columns -> letter width, and how many of these steps it needs"""
+    if not w12: return LEV.index(AIM),0
+    n=(0,2,3)[cols] if cols<3 else round(1.3*cols+.8); best=(9e9,0,reach+.5)      # half gaps in a word of so many columns, as a rule. A word that does not even fit with the narrowest letters takes all the room it can get
+    for k,s in enumerate(LEV):
+        for g in range(GMIN,GM+1):
+            room=24*cols-w12*2*s-taken(n,g); p=room if A.vte else room-min(A.after,max(0,room))
+            if p>=-reach-.5: best=min(best,((math.log(s/AIM)/.05)**2+toll(g,p),k,-p))
+    return best[1],max(0,best[2]-.5)
+def pick_level(cols,w12): return fit(cols,w12,HANG)[0]
+@lru_cache(None)
+def decide(room,n):
+    """room (steps) left by n half gaps (two between syllables, A.inner inside one) -> index into DEC. What the gaps do not take goes in front of the word, so that a comma or a question mark stands close behind it: the font cannot see
+    those, because they come from another font. More than A.front steps would tear a hole into the line, so beyond that the end of the word gets its share"""
+    wide=max(0,room-taken(n,GM)-A.front); best=(9e9,0)
+    for i,(g,p) in enumerate(DEC):
+        rest=room-taken(n,g)-p; best=min(best,((abs(p-A.front-wide/2) if g==GM else 999) if wide else toll(g,min(p,A.front))+((rest/.7)**2 if rest<-.3 else ((rest-A.after)/1.5)**2 if rest>A.after else 0),i))
+    return best[1]
+SAME={g:min(i for i,q in enumerate(DEC) if q[0]==g) for g,_ in DEC}
+def edec(k,d):
+    """the decisions a single letter at the end or the start of a word can carry. Narrow letters are only chosen where little room is left. (A word of more than 24 columns is set in pieces, and there a narrow letter can end a piece with more room: it gets the nearest one)"""
+    most=4 if LEV[k]<1 else 16 if LEV[k]<AIM else 99; g,p=DEC[d]; return d if p<=most else max((i for i,q in enumerate(DEC) if q[1]<=most),key=lambda i:(DEC[i][0]==g,DEC[i][1]))
+def udec(k,d): return SAME[DEC[d][0]]                    # what a single letter has to know inside a word: only the gap
 DMARK=len(DEC)
 UDEC=[sorted({udec(k,d) for d in range(DMARK)}) for k in range(len(LEV))]
 # ---------------------------------------------------------------- working glyphs: all blank
@@ -326,7 +310,7 @@ def run_on(c,reach):
     """Terminal puts every syllable on its own column. When its columns are wider than CELL, the gap behind a syllable of c columns grows by c times the difference. The line of the next letter, which runs `reach` units beyond the gap, does not
     reach far enough then: by how many steps does the syllable's own line have to run on to its right? (Letters draw their line 10 units beyond their edge, and two lines overlap by 6 at least)"""
     need=c*WIDER+6-reach; return 0 if need<=10 or A.vte else math.ceil(need/STEP-1e-6)
-RUNS={1:(-10,100),2:(-44,150),3:(-10,144),4:(-12,144),5:(50,145),6:(66,164)} if A.vte else {1:(-10,100),2:(-78,154),3:(-18,154),4:(-44,146),5:(46,150),6:(62,168)}      # steps to run on -> where such a syllable ends, in steps from its first column (need.py measures it)
+RUNS={} if A.vte else {1:(-10,100),2:(-78,154),3:(-18,154),4:(-44,146),5:(46,150),6:(62,168)}      # steps to run on -> where such a syllable ends, in steps from its first column (need.py measures it)
 RUN={n:work() for n in RUNS}                                 # a jump back that also draws this line
 EK=[work() for _ in LEV]; ED=[work() for _ in range(DMARK)]  # the same at the end of a word, once it knows the letter width, then the gap
 ONES=[cm[ord(c)] for c in SINGLE]; EDEC=[[edec(k,d) for d in range(DMARK)] for k in range(len(LEV))]; UID=lambda u,k,d:UKD[u,k,d] if d in UDEC[k] else UEND[u,k,EDEC[k][d]]; UK={(u,k):work() for k in range(len(LEV)) for u in ONES}      # a single letter that knows its width, then its gap too
@@ -380,8 +364,8 @@ for vec,i in MARK.items():
     for k in range(len(LEV)): m,x,dy=vec[k]; MK[i,k]=placed_mark(m,x,dy,k)
 LETTER={i:p for p,i in PART.items()}; SLOT={i:2 if kind[:2]!='in' else A.inner for kind,i in GAP0.items()}      # a gap counts in halves: two between syllables, A.inner inside one
 WIDE=max(sum(steps(LETTER[i][0],TOPLEV) if i in LETTER else {2:GM,1:inner(GM)}[SLOT[i]] if SLOT.get(i) else 0 for i in ps) for ps,*_ in S)      # the widest syllable, in steps
-SMIN,FAR=(-116,120) if A.vte else (-122,98); SMAX=FAR+WIDE                              # a syllable starts at most FAR steps right of its column (need.py: 91) and SMIN steps left of it (89, behind a digit), so inside its drawing the pen never leaves the places the last pass can tell apart, and always finds back
-J={v:add(max(0,v*STEP)) for v in range(-SMAX,max(FAR,-SMIN)+1)}         # jumps, in steps; leftward ones get their negative width from GPOS
+SMIN,FAR=-250 if A.vte else -122,98; SMAX=FAR+WIDE           # a syllable starts at most FAR steps right of its column (need.py: 91; 86 with --vte) and SMIN steps left of it (89, behind a digit; 127 with --vte), so inside its drawing the pen never leaves the places the last pass can tell apart, and always finds back. Only a word without end gets further: the line of হাহাহা... holds for 84 columns with --vte, for 42 with the Mac's -122
+J={v:add(max(0,v*STEP)) for v in range(min(-SMAX,SMIN),max(FAR,-SMIN)+1)}         # jumps, in steps; leftward ones get their negative width from GPOS
 JRUN={(e,n):add(max(0,-e*STEP),[rect(-14,n*STEP,HT-A.head,HT)]) for n,(lo,hi) in RUNS.items() for e in range(lo,hi+1)}      # jumps back from e that let the line run on by n steps
 LAP=2*WIDER-4                                                # so far the line across a gap reaches into the letter on its left: enough behind a syllable of two columns
 def crosses(kind,g): return kind=='in+' and g>0 or kind=='first+' and g>=-1      # is there a line across a gap of this size? Where two syllables touch or overlap by a step, only a wider column needs it
@@ -393,14 +377,14 @@ for kind in GD:
 # single letters: one glyph for every place the letter can take around its own column, with or without a headline running to its left
 BLEN=[TIGHT*STEP+WIDER-4,GM*STEP+WIDER-4,560]; BARS=[add(0,[rect(-b,14,HT-A.head,HT)]) for b in BLEN]      # lines: for the gaps of narrow letters; for the two widest kinds, where even the short line on the right of খ, গ, ণ, শ is 165 long and hides what is not needed; for a letter that cannot get far enough to the left. The first two hold behind a syllable of one column, whatever the size of the text; behind others see run_on
 def over(k,d): return round(BLEN[k>=TOPLEV-1]-DEC[d][0]*STEP,3)      # how far the line of a single letter runs beyond the gap in front of it
-UART={(u,k):add(0,('part',s[0],k,s[1])) for u,(c,s) in SGL.items() for k in range(len(LEV))}; FINAL={}; RARE='ঐঔঊঢ' if A.vte else 'ঐঔঊঢঋঈঝঙঞঃঘঠ'
-REACH=[(-8,10),(-10,12),(-14,20),(-22,32),(-30,34),(-42,48),(-60,62),(-102,84)] if A.vte else [(-8,8),(-14,22),(-20,30),(-36,36),(-38,36),(-42,48),(-60,58),(-112,86)]      # how far a letter can stand from its own column at each width, in steps: need.py measures it
-FINE=[((-8,10),(-8,10)),((-10,12),(-10,12)),((-14,18),(-12,16)),((-20,28),(-18,22)),((-28,32),(-24,28)),((-38,42),(-32,36)),((-54,56),(-42,46)),((-72,74),(-50,56))] if A.vte else [((-8,8),(-8,8)),((-13,16),(-10,13)),((-16,26),(-14,20)),((-24,28),(-20,24)),((-30,32),(-24,28)),((-36,42),(-30,36)),((-42,46),(-32,38)),((-48,62),(-36,52))]      # and the part of it with a glyph for every step; further out there is one for every second step. The second pair is for a headline that starts afresh: behind ও, এ, ং, ঞ্চ or at the start of a word
+UART={(u,k):add(0,('part',s[0],k,s[1])) for u,(c,s) in SGL.items() for k in range(len(LEV))}; FINAL={}; RARE='ঐঔঊঢঋঈঝঙঞঃঘঠ'
+REACH=[(-8,8),(-14,22),(-20,30),(-36,36),(-38,36),(-42,48),(-60,58),(-112,86)]      # how far a letter can stand from its own column at each width, in steps: need.py measures it
+FINE=[((-8,8),(-8,8)),((-13,16),(-10,13)),((-16,26),(-14,20)),((-24,28),(-20,24)),((-30,32),(-24,28)),((-36,42),(-30,36)),((-42,46),(-32,38)),((-48,62),(-36,52))]      # and the part of it with a glyph for every step; further out there is one for every second step. The second pair is for a headline that starts afresh: behind ও, এ, ং, ঞ্চ or at the start of a word
 OMIN,OMAX=min(lo for lo,_ in REACH),max(hi for _,hi in REACH)
 def offsets(c,b,k):
     """places (steps from its own column) that letter c can take at width level k, with (b) or without a line on its left"""
     (lo,hi),fresh=REACH[k],not b and touch(*SGL[cm[ord(c)]][1])[0]; near=(-24,26) if c in RARE else FINE[k][fresh]
-    if fresh and not A.vte: lo=max(lo,-92)
+    if fresh: lo=max(lo,-92)
     return [o for o in range(lo,hi+1) if near[0]<=o<=near[1] or o%2==0]
 OPT={(c,b,k):offsets(c,b,k) for c in SINGLE for b in(False,True) for k in range(len(LEV))}
 def stand(c,k,o,b):
@@ -465,18 +449,24 @@ def m_sum_level(tmax=24,wmax=504):
     grp={('S',c):v for c,v in CS.items()}; w12=lambda l:round(natural(l)/CELL*12)
     for (l,deep),i in PART.items(): grp.setdefault(('D',w12(l)),[]).append(i)
     for u,(c,s) in SGL.items(): grp.setdefault(('U',w12(s[0])),[]).append(u)
-    grp['quiet']=QUIET; grp['E']=[*BACK.values()]; grp.update({'room':OFFER} if OFFER else {'plain':PLAIN}); cl,num=classmap(grp); subs=[{**{x:EK[k] for x in BACK.values()},**{u:UK[u,k] for u in SGL}} for k in range(len(LEV))]+[{x:ROOM[1]} for x in OFFER]
-    T,W=tmax+1,wmax+1; sid=lambda t,w:2+min(w,wmax)*T+t; rows=[]
+    grp['quiet']=QUIET; grp['E']=[*BACK.values()]; grp.update({'room':OFFER} if OFFER else {'plain':PLAIN}); cl,num=classmap(grp); subs=[{**{x:EK[k] for x in BACK.values()},**{u:UK[u,k] for u in SGL}} for k in range(len(LEV))]+[{ROOM[0]:x} for x in ROOM[1:]]
+    T,W=tmax+1,wmax+1; sid=lambda t,w:2+min(w,wmax)*T+t; TOOK=[]; pairs=lambda x:min(3,max(0,math.ceil(x/2)))
+    def took(*q): TOOK.append(q) if q not in TOOK else 0; return 2+W*T+TOOK.index(q)      # behind the word, when it has taken some of the room: the letter width if that is all, the letter width with a second offer, and how much of that one it takes
     def row(t,w,start=False):
         me=0 if start else sid(t,w); end=NONE if start or not(t or A.vte) else pick_level(t,w); r={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE)}
         if not OFFER: r[num['plain']]=(sid(0,HANG//2),0,end,NONE)      # right behind a digit there is no space to reach into: the word counts as so much wider
-        if OFFER: r[num['room']]=(me,0,NONE,NONE) if start or LEV[pick_level(t,w)]>.95 else (sid(t,max(w-3,0)),0,NONE,len(LEV))
+        elif start or not fit(t,w,12)[1]: r[num['room']]=(me,0,NONE,NONE)
+        else: (one,need),(two,more)=fit(t,w,6),fit(t,w,12); n=max(pairs(need),pairs(more-6)); r[num['room']]=(took(one,two,pairs(more-2*n)),0,NONE,len(LEV)-1+n)
         for key,c in num.items():
             if key[0]=='D': r[c]=(sid(t,w+key[1]),0,NONE,NONE)
             elif key[0]=='S': r[c]=(sid(t+key[1],w),0,NONE,NONE) if t+key[1]<tmax else (0,0,pick_level(t+key[1],w),NONE)
             elif key[0]=='U': r[c]=(sid(t+1,w+key[1]),SETMARK,NONE,NONE) if t+1<tmax else (0,0,NONE,pick_level(t+1,w+key[1]))
         return r
-    s=row(0,0,True); return contextual(cl,chain([s,s],(row(t,w) for w in range(W) for t in range(T))),subs)
+    def behind(i): one,two,n=TOOK[i]; me=2+W*T+i; return {None:(0,0,one,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['room']:(took(two,two,0),0,NONE,len(LEV)-1+n) if n else (me,0,NONE,NONE)}
+    def all_behind():                                        # they only turn up while the rows for the words are written down
+        i=0
+        while i<len(TOOK): yield behind(i); i+=1
+    s=row(0,0,True); return contextual(cl,chain([s,s],(row(t,w) for w in range(W) for t in range(T)),all_behind()),subs)
 TABLES.append((m_sum_level(),False))
 # 4. carry it back from right to left: every letter takes its drawing for that width
 def m_carry_level():
@@ -490,13 +480,14 @@ def m_sum_gap(nmax=48,lo=-130,hi=230):                       # room in steps
     grp={('S',c):v for c,v in CS.items()}
     for x in sorted(set(PK.values())): grp.setdefault(('D',round(G[x][0]/STEP)),[]).append(x)
     for (u,k),x in UK.items(): grp.setdefault(('U',steps(SGL[u][1][0],k)),[]).append(x)
-    taken=ROOM[1:]; grp['quiet']=sorted({F,*BLANK,*OFFER,*MK.values(),*STRAY}-{*taken}); grp.update({'room':taken} if taken else {}); grp['slot']=[GAP0['first+'],GAP0['first']]; grp['inner']=[GAP0['in+'],GAP0['in']]; grp['E']=[*BACK.values(),*EK]; grp.update({} if A.vte else {'plain':PLAIN}); cl,num=classmap(grp)
+    taken=ROOM[1:]; grp['quiet']=sorted({F,*BLANK,*OFFER,*MK.values(),*STRAY}-{*taken}); grp.update({('room',2*n+2):[x] for n,x in enumerate(taken)}); grp['slot']=[GAP0['first+'],GAP0['first']]; grp['inner']=[GAP0['in+'],GAP0['in']]; grp['E']=[*BACK.values(),*EK]; grp.update({} if A.vte else {'plain':PLAIN}); cl,num=classmap(grp)
     subs=[{**{x:ED[d] for x in(*BACK.values(),*EK)},**{x:UID(u,k,d) for (u,k),x in UK.items()}} for d in range(DMARK)]; R=hi-lo+1; sid=lambda r,n:2+n*R+min(max(r,lo),hi)-lo
     def row(r,n,start=False):
-        me=0 if start else sid(r,n); end=NONE if start or not(n or A.vte) else decide(r,n); q={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE),**({num['room']:(sid(r+6,n),0,NONE,NONE)} if taken else {}),num['slot']:(sid(r,min(n+2,nmax)),0,NONE,NONE),num['inner']:(sid(r,min(n+A.inner,nmax)),0,NONE,NONE)}
+        me=0 if start else sid(r,n); end=NONE if start or not(n or A.vte) else decide(r,n); q={None:(0,0,end,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE),num['E']:(me,SETMARK,NONE,NONE),num['slot']:(sid(r,min(n+2,nmax)),0,NONE,NONE),num['inner']:(sid(r,min(n+A.inner,nmax)),0,NONE,NONE)}
         if not A.vte: q[num['plain']]=(sid(-HANG,0),0,end,NONE)
         for key,c in num.items():
             if key[0]=='D': q[c]=(sid(r-key[1],n),0,NONE,NONE)
+            elif key[0]=='room': q[c]=(sid(r+key[1],n),0,NONE,NONE)
             elif key[0]=='S': q[c]=(sid(r+24*key[1],n),0,NONE,NONE) if n<nmax-6 else (0,0,decide(r+24*key[1],n),NONE)
             elif key[0]=='U': q[c]=(sid(r+24-key[1],n+2),SETMARK,NONE,NONE) if n+2<nmax-6 else (0,0,NONE,decide(r+24-key[1],n+2))
         return q
@@ -515,7 +506,7 @@ def m_carry_gap():
     for c,x in BACK.items(): grp['B',c]=[x]
     for kind,x in GAP0.items(): grp['gap',kind]=[x]
     grp['quiet']=sorted({F,*BLANK,*OFFER,*EK,*HOLDERS,*MK.values(),*STRAY}); cl,num=classmap(grp); ends=2*DMARK
-    subs=[{x:GD[kind][d] for kind,x in GAP0.items()} for d in range(DMARK)]+[{x:UKD[u,k,udec(k,d)] if A.vte else UID(u,k,d) for (u,k),x in UK.items()} for d in range(DMARK)]+[{x:UKD[u,k,udec(k,d)] for (u,k,d),x in UEND.items()} if A.vte else {}]+[{x:RUN[n] for x in BACK.values()} for n in RUN]
+    subs=[{x:GD[kind][d] for kind,x in GAP0.items()} for d in range(DMARK)]+[{x:UID(u,k,d) for (u,k),x in UK.items()} for d in range(DMARK)]+[{}]+[{x:RUN[n] for x in BACK.values()} for n in RUN]
     sid=lambda c,d,v:2+(c*DMARK+d)*len(reach)+v
     def row(c,d,v):
         if d is None: return {None:(0,0,NONE,NONE),**{z:(sid(c,key[1],key[2]),0,NONE,ends) for key,z in num.items() if key[0]=='K'}}
@@ -525,7 +516,7 @@ def m_carry_gap():
             if t=='K': q[z]=(sid(c,key[1],key[2]),0,NONE,ends)
             elif t=='W': q[z]=(sid(key[1],d,v),0,NONE,NONE)
             elif t=='one': q[z]=(sid(c,d,meets(key[1],key[2],udec(key[2],d))),0,NONE,DMARK+d)
-            elif t=='gap': q[z]=(sid(c,d,v if key[1][:2]=='in' else reach.index(LAP) if key[1]=='first+' and LAP in reach else 0),0,NONE,caps[c][d] if A.vte else d)
+            elif t=='gap': q[z]=(sid(c,d,v if key[1][:2]=='in' else reach.index(LAP) if key[1]=='first+' and LAP in reach else 0),0,NONE,d)
             elif t=='B': n=min(run_on(key[1],reach[v]),max(RUN)) if v else 0; q[z]=(me,0,NONE,ends+n if n else NONE)
         return q
     return contextual(cl,chain([row(0,None,0)]*2,(row(c,d,v) for c in range(len(caps)) for d in range(DMARK) for v in range(len(reach)))),subs)
@@ -548,8 +539,7 @@ def m_walk():
     @lru_cache(None)
     def behind(c,k,g,w,b): return tuple(min(o+g,stand(c,k,o+g,b))+w-24 for o in range(near(SMIN),near(SMAX)+1))      # where the pen stands behind a single letter, against the next column, for every place it can come from: letters for which this is the same share a class
     for (u,k,d),x in UKD.items(): w=steps(SGL[u][1][0],k); grp.setdefault(('U',*(behind(SGL[u][0],k,ugap(u,d,on),w,lined(u,on)) for on in(False,True)),w+DEC[d][1],w,rt(SGL[u][1])),[]).append(x)
-    if not A.vte:
-        for (u,k,d),x in UEND.items(): grp.setdefault(('V',steps(SGL[u][1][0],k)+DEC[d][1],rt(SGL[u][1])),[]).append(x)
+    for (u,k,d),x in UEND.items(): grp.setdefault(('V',steps(SGL[u][1][0],k)+DEC[d][1],rt(SGL[u][1])),[]).append(x)
     for kind in GD:
         for d in range(DMARK): grp['G',kind,d]=[GD[kind][d]]
     grp['quiet']=sorted({*BLANK,*OFFER,*MK.values()}); grp['P']=[F]; grp['N']=[*BACK.values(),*EK,*ED]
@@ -570,7 +560,7 @@ def m_walk():
     def usub(o,on):                                          # single letters, when the pen stands o steps from their own column
         if (o,on) not in ul: ul[o,on]=sub({x:final(u,k,o+ugap(u,d,on),lined(u,on)) for (u,k,d),x in UKD.items()})
         return ul[o,on]
-    ustart=sub({x:final(u,k,DEC[d][1],0) for (u,k,d),x in chain(UKD.items(),() if A.vte else UEND.items())}); firstform=sub({PK[i,k]:FK[i,k] for i,k in FK})
+    ustart=sub({x:final(u,k,DEC[d][1],0) for (u,k,d),x in chain(UKD.items(),UEND.items())}); firstform=sub({PK[i,k]:FK[i,k] for i,k in FK})
     def row(s,on,start=False,first=False,plain=False):
         me=2+2*span+len(firsts) if plain else 0 if start else fid(s) if first else sid(s,on); q={None:(0,0,NONE,NONE),aat.DEL:(me,0,NONE,NONE),num['quiet']:(me,0,NONE,NONE)}; c0=min(max(s,SMIN-GMIN),FAR)      # a negative gap may follow and must not leave the range
         q[num['P']]=(me if start else sid(c0,on),0,NONE,out[c0]); q[num['N']]=(me,0,NONE,back[s]); q[num['stray']]=(me,0,NONE,NONE if start and not plain else stray); q[num['plain']]=(2+2*span+len(firsts),0,NONE,NONE)
