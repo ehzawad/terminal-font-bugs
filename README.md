@@ -145,7 +145,8 @@ whole words; `ubuntu/README.md` on that branch tells the rest.
 * Terminal rounds its column to whole points. The font is made for the exact width of SF Mono, so gaps inside a word can differ by
   about a point at sizes where the rounding is large (12, 14 and 17 points). Menlo, Monaco and Courier New are a little narrower and
   work too, with the least even gaps at 14 points. Below 10 points the top line shows small breaks.
-* Words of more than 24 columns are spaced in two or more pieces.
+* Words of more than 24 columns are spaced in two or more pieces, and after some 40 columns the top line can break: in হাহাহা… from the
+  22nd হা on.
 * ো and ৌ stored as two separate signs (ে + া) leave one empty column behind them. Every common keyboard types them as one, but macOS
   apps store the names of files that way. `ls | iconv -f UTF-8-MAC -t UTF-8` joins them again.
 * The wrong order া + ে, which old web text is full of, is drawn like ো, as Chrome and Firefox do. macOS's own apps show a dotted circle.
@@ -166,8 +167,8 @@ the arithmetic of macOS Terminal.app; elsewhere it would only be wrong in a diff
 
 `font/build.py OUT.ttf` needs macOS, Python 3, HarfBuzz (`brew install harfbuzz`) and the variable Noto Sans Bengali font in
 `~/Library/Fonts`. It takes less than a minute and 800 MB of memory. `--cell` is the column width of your terminal font in
-thousandths of its size (SF Mono: 618). `--aim` is the letter width that every word tries to get, `--gapmax` and `--inner` set how
-much room goes between letters, `--after` and `--front` how much may stay behind a word and in front of it, and `--hang` how far a
+thousandths of its size (SF Mono: 618). `--aim` is the letter width that every word tries to get, `--inner` sets how much room goes
+between the parts of a syllable, `--after` and `--front` how much may stay behind a word and in front of it, and `--hang` how far a
 tight word may reach into the space in front of it. `font/need.py` measures how far letters have to move in a list of words; the
 tables in `build.py` that limit this come from it. `--vte` makes the font for the changed terminal library on branch `ubuntu`,
 which places the words itself.

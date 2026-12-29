@@ -15,6 +15,7 @@
 <meta property="og:image:alt" content="The word ভালোবাসি before the fix, torn apart by the terminal's columns, and after it, whole">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@500;700;800&family=Hind+Siliguri:wght@400;500;600&display=swap">
@@ -262,14 +263,14 @@ label span{padding-inline:12px;font-size:16px}}
   <ol class="film">
     <li><div><h3>Find the word</h3><p>The terminal stores one character per column, as before. Neighbouring columns with Bangla letters are now read as <b>one word</b>.</p></div><svg data-fig="u1" role="img" aria-label="Six columns with the characters of বিজ্ঞান, read as one word"></svg></li>
     <li><div><h3>Shape it as a whole</h3><p>HarfBuzz, the text engine that Chrome and Firefox use too, gets the whole word. <span lang="bn">জ</span> and <span lang="bn">ঞ</span> can join at last.</p></div><svg data-fig="u2" role="img" aria-label="The word with the joint letter জ্ঞ highlighted"></svg></li>
-    <li><div><h3>Lay it over its columns</h3><p>The word is drawn in one go over exactly the <b>6 columns</b> it had before, so no program notices a difference. A font made for this spreads the letters evenly and closes the line.</p></div><svg data-fig="u3" role="img" aria-label="The word spread over its six columns"></svg></li>
+    <li><div><h3>Lay it over its columns</h3><p>The word is drawn in one go over the <b>6 columns</b> it had before, so no program notices a difference. A font made for this keeps the letters nearly the same size in every word and closes the line.</p></div><svg data-fig="u3" role="img" aria-label="The word on its six columns"></svg></li>
     <li><div><h3>Let colours follow the letters</h3><p>Cursor, selection and highlights are cut where the letters really are, not where the columns would be.</p></div><svg data-fig="u4" role="img" aria-label="The syllable জ্ঞা highlighted along the edges of its letters"></svg></li>
-    <li><div><h3>Teach Neovim to count</h3><p>The Neovim of Ubuntu 26.04 and 26.10 gave this word 3 columns, the terminal 6. A small file corrects Neovim’s table of characters in memory. Vim was right all along.</p></div><svg data-fig="u5" role="img" aria-label="The old cursor position after three columns and the right one after six"></svg></li>
+    <li><div><h3>Teach Neovim to count</h3><p>The Neovim of Ubuntu 26.04 and 26.10 gave this word 3 columns, the terminal 6. A small file corrects Neovim’s table of characters in memory. Vim was right all along. While you type, the word stands right in front of the cursor, as here.</p></div><svg data-fig="u5" role="img" aria-label="The old cursor position after three columns and the right one after six"></svg></li>
   </ol>
   <p class="after">VTE is the library behind Ptyxis, GNOME Terminal, GNOME Console, Tilix, Terminator and Xfce Terminal, so one change fixes all of them. Only a terminal installed as a snap or flatpak brings its own copy of VTE and stays as it was.</p>
   <figure class="shot">
-    <img src="ubuntu.png" width="1116" height="792" loading="lazy" alt="Neovim in Ubuntu's terminal: before, letters overlap and the highlight sits on the word in front of যাচ্ছে; after, the words are whole and যাচ্ছে is highlighted exactly">
-    <figcaption><p>A real picture: Neovim in Ubuntu’s terminal, before and after. The word <span lang="bn">যাচ্ছে</span> is selected in both. Before, the highlight sat on the word in front of it.</p></figcaption>
+    <img src="ubuntu.png" width="1116" height="792" loading="lazy" alt="Neovim in Ubuntu's terminal: before, letters overlap and the selected word তোমার is drawn over the word in front of it; after, the words are whole and the highlight is on তোমার">
+    <figcaption><p>A real picture: Neovim in Ubuntu’s terminal, before and after. The word <span lang="bn">তোমার</span> is selected in both. Before, Neovim drew it over the word in front of it, and <span lang="bn">যাচ্ছে</span> was gone.</p></figcaption>
   </figure>
 </section>
 
@@ -279,7 +280,7 @@ label span{padding-inline:12px;font-size:16px}}
     <div><dt>120,000</dt><dd>words, in round numbers, laid out with each of the two fonts and compared with print, letter by letter. None was wrong.</dd></div>
     <div><dt>12,801</dt><dd>random edits in zsh, Vim and nano on Ubuntu, on a simulated terminal screen. It always showed exactly the text that was in the program.</dd></div>
     <div><dt>690</dt><dd>random edits in zsh and Vim on the Mac, also on a simulated screen, with the same result.</dd></div>
-    <div><dt>2,501</dt><dd>random changes in a terminal window on Ubuntu, each compared with a fresh drawing. Not one pixel differed.</dd></div>
+    <div><dt>2,503</dt><dd>random changes in a terminal window on Ubuntu, each compared with a fresh drawing. Not one pixel differed.</dd></div>
     <div><dt>78</dt><dd>pictures of other scripts, emoji and lines on Ubuntu. All look exactly as before.</dd></div>
     <div><dt>3</dt><dd>versions of Ubuntu: 24.04, 26.04 and 26.10. On each one the fix was installed, updated and removed again on a fresh system.</dd></div>
   </dl>
@@ -289,17 +290,17 @@ label span{padding-inline:12px;font-size:16px}}
   <h2>What is still not perfect</h2>
   <div class="limits">
     <div><h3>On both</h3><ul>
-      <li>A word keeps all its columns. <span lang="bn">রাষ্ট্র</span> gets five and needs about two, so there is more space around it than in print.</li>
+      <li>A word keeps all its columns. <span lang="bn">রাষ্ট্র</span> gets five and needs less than three, so there is more space around it than in print.</li>
+      <li><span lang="bn">আজ</span> gets two columns and needs more than three, so its letters are only about 0.7 times as wide as in print. Few words are that tight.</li>
       <li>In words such as <span lang="bn">র‍্যাব</span>, Vim shows the code &lt;200d&gt; while you edit. Printed text is right.</li>
       <li>Other terminals place letters in their own way. Konsole, kitty, Alacritty, WezTerm, foot and VS Code are not changed. iTerm2 on the Mac needs nothing from this project: turn on Settings &gt; General &gt; Experimental &gt; “Draw Devanagari and similar scripts at their natural width”.</li>
     </ul></div>
     <div><h3>On the Mac</h3><ul>
-      <li><span lang="bn">আজ</span> gets two columns and needs about three, so its letters are only 0.7 times as wide as in print. It can also run into a quote mark or hyphen in front of it.</li>
+      <li>A tight word such as <span lang="bn">আজ</span> can run into a quote mark or hyphen in front of it.</li>
       <li>Neovim and bash still put the cursor in the wrong place, because they count Bangla in their own way. Vim and the private copy of zsh are right.</li>
       <li>Tested on macOS 27.3 with an Apple chip. If the installer does not know your version of zsh, the letters are right, but the cursor can still be in the wrong place.</li>
     </ul></div>
     <div><h3>On Ubuntu</h3><ul>
-      <li>The same letter can be a quarter wider in one word than in another. The Mac font keeps them nearly the same.</li>
       <li>Bash is right while you type. After a search with Ctrl-R, or a change in a command of several rows, a sign can be missing on the screen. The command itself is right, and Ctrl-L draws it again.</li>
       <li>When Ubuntu publishes a new version of VTE, a script takes the changed copy out, so that the terminal always starts. Bangla is then broken again until you install the matching version.</li>
     </ul></div>
@@ -346,7 +347,7 @@ const say={
    '<span lang="bn">আ</span> (yellow) is twice as wide as its column and runs into <span lang="bn">মা</span>.',
    'This one comes out almost right, because Ubuntu keeps a letter and its vowel signs together.',
    'In a whole line, wide letters overlap, narrow ones leave holes, and the line along the top is torn everywhere.'],
-  now:f=>f.length>1?'The changed terminal draws every word in one go, over exactly the columns it had before.':`The changed terminal draws the whole word in one go, over the same ${f[0].n} columns as before. The letters stretch or move a little to fill them.`}};
+  now:f=>f.length>1?'The changed terminal draws every word in one go, over the columns it had before. A tight word may use a little of the blank beside it.':`The changed terminal draws the whole word in one go, over the same ${f[0].n} columns as before. The letters are nearly the same size in every word: a narrow word leaves some space, a wide one uses a little of the blank beside it.`}};
 const lead={mac:'Apple’s Terminal takes the right shapes from the font but ignores how wide they are. It gives each shape as many columns as there are characters up to the next one. ',ubuntu:'Ubuntu’s terminal draws every letter alone, with its vowel signs, from the left edge of its column. '};
 
 const put=(e,x,y,sx,sy)=>{e.style.transform=`translate(${x.toFixed(2)}px,${y.toFixed(2)}px) scale(${sx.toFixed(5)},${sy.toFixed(5)})`};
@@ -383,7 +384,7 @@ function look(v=st.v){ /* v: what the letters show; the text always goes with th
  svg.querySelectorAll('.pc').forEach((r,j)=>r.querySelectorAll('g').forEach((e,i)=>{put(e,...places[j][i][st.o==='mac'?v:'browser'])}));
  const f=items[st.w],t=st.v==='browser'?say.browser():st.v==='now'?say[st.o].now(f):lead[st.o]+(st.o==='mac'&&f.length<2&&f[0].before.some(q=>q[1]!==1)?'The yellow numbers show where that is not 1. ':'')+say[st.o].before[st.w];
  const h=`<b><span lang="bn">${f.map(r=>r.t).join(', ')}</span>, ${mean[st.w]}.</b> `+t;if(h!==told)$('say').innerHTML=told=h;
- svg.setAttribute('aria-label',`${mean[st.w]} ${st.v==='browser'?'in a browser: whole':(st.o==='mac'?'in Terminal on the Mac, ':'in Ubuntu’s terminal, ')+(st.v==='before'?'before the fix: broken':'after the fix: whole')}`);
+ svg.setAttribute('aria-label',`${mean[st.w]} ${st.v==='browser'?'in a browser: whole':(st.o==='mac'?'in Terminal on the Mac, ':'in Ubuntu’s terminal, ')+(st.v==='now'?'after the fix: whole':'before the fix: '+(st.o==='ubuntu'&&st.w===4?'almost right':'broken'))}`);
 }
 const still=f=>{svg.classList.add('still');f();svg.getBoundingClientRect();svg.classList.remove('still')};
 const again=v=>still(()=>{build();look(v)});
@@ -423,7 +424,7 @@ const figs={
  u2:W=>film(W,({u,k,x0,y})=>glyphs(sci.print.g,x0,y,k,p=>p[3]===2?'hot':'')),
  u3:W=>film(W,({u,k,x0,y})=>glyphs(sci.ubuntu[0].g,x0,y,k)),
  u4:W=>film(W,({u,k,x0,y})=>{const w=sci.ubuntu[0],e=w.edges;return block('block-ubuntu',x0+e[1]*k,(e[2]-e[1])*k,y,k,glyphs(w.g,x0,y,k))}),
- u5:W=>film(W,({u,k,x0,y})=>glyphs(sci.ubuntu[0].g,x0,y,k)+cursor(x0+3*u,y,k,'hot')+cursor(x0+6*u,y,k,'soft')+text(x0+3*u,y+300*k,'before: 3','num hot')+text(x0+6*u,y+300*k,'now: 6','num'))};
+ u5:W=>film(W,({u,k,x0,y})=>glyphs(sci.ubuntu[0].g,x0+sci.ubuntu[0].typing*k,y,k)+cursor(x0+3*u,y,k,'hot')+cursor(x0+6*u,y,k,'soft')+text(x0+3*u,y+300*k,'before: 3','num hot')+text(x0+6*u,y+300*k,'now: 6','num'))};
 document.querySelectorAll('svg[data-fig]').forEach(s=>{let was=0;const go=()=>{const W=s.clientWidth;if(!W||W===was)return;was=W;const[h,b]=figs[s.dataset.fig](W);const row=s.closest('.four'),all=row&&row.clientWidth>W*1.5?216:h; /* figures that stand side by side end at the same height */s.setAttribute('viewBox',`0 ${Math.min(0,h-all).toFixed(0)} ${W} ${all.toFixed(0)}`);s.style.height=all.toFixed(0)+'px';s.innerHTML=b};const ro=new ResizeObserver(go);ro.observe(s);go()});
 }
 </script>
