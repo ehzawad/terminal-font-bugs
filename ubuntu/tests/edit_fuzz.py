@@ -277,7 +277,8 @@ class Nano(Test):
     def ready(s): return True
     def state(s):
         """Ctrl-S saves the file, Ctrl-C tells the position"""
-        s.p.key('\x13'); s.p.key('\x03'); m=re.search(r'char +(\d+)/',s.p.scr.text()[s.rows-3])
+        s.p.key('\x13'); s.p.key('\x03'); m=None; end=time.time()+3
+        while not m and time.time()<end: m=re.search(r'char +(\d+)/',s.p.scr.text()[s.rows-3]) or s.p.pump(.02)      # on a busy machine the answer to Ctrl-C can take a moment
         with open(s.tmp+'/text',encoding='utf-8') as f: text=f.read()
         before=text[:int(m[1])].split('\n'); return text.split('\n'),len(before)-1,len(before[-1])
     def check(s,got,at,state):

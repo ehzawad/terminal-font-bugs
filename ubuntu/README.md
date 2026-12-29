@@ -2,7 +2,7 @@
 
 ![before and after](../docs/ubuntu-before-after.png)
 
-Neovim in Ubuntu's terminal, with the word যাচ্ছে selected.
+Neovim in Ubuntu's terminal, with the word তোমার selected.
 
     sudo apt update && sudo apt upgrade     # the changed library has to fit the version on your machine
     ubuntu/install                          # asks for your password
@@ -28,10 +28,11 @@ A terminal gives every character a fixed number of columns, and programs rely on
 
 ## The fix
 
-* **The terminal draws whole words** (`vte/`). A word is shaped as a whole and drawn over exactly the columns of its characters. It uses
+* **The terminal draws whole words** (`vte/`). A word is shaped as a whole and drawn over the columns of its characters. It uses
   a font made for this (`../font/BanglaTerminal-Regular.ttf`, letters from Noto Sans Bengali, weight matched to Ubuntu Sans Mono) that
-  spreads the letters evenly and draws the top line through. Colours, highlights, underlines, the cursor and the mouse go by the place
-  where the letters are drawn. Programs see no difference, and everything that is not Bangla looks exactly as before.
+  keeps the letters nearly the same size everywhere and draws the top line through. Colours, highlights, underlines, the cursor and
+  the mouse go by the place where the letters are drawn. Programs see no difference, and everything that is not Bangla looks exactly as
+  before.
 * **Neovim counts like the terminal** (`nvim/bangla-terminal.lua`). It corrects Neovim's table of characters in memory, for Bangla only,
   and only in terminals that count this way. Vim needs nothing, and neither does the older Neovim of Ubuntu 24.04.
 
@@ -67,13 +68,18 @@ put `export LC_BANGLA_TERMINAL=1` into `~/.zshrc` on the Mac, ssh takes it along
 
 ## What it cannot do
 
-* A word is never narrower than its columns. রাষ্ট্রপতি gets eight columns and fills not quite seven, so there is more room beside it than
-  in print. In ordinary text one word in ten has more than half a column to spare.
-* The other way round, a short word with wide letters (আজ, আর) may hang over a quarter column into the blank on each side. The cursor on
-  such a blank is a little narrower.
+* Words do not fit their columns: রাষ্ট্রপতি gets eight and fills a good six, আজ gets two and would need more than three. The letters still
+  have nearly the same size everywhere (in ordinary text 97 of 100 are 1.03 to 1.16 times as wide as in print), and the spaces between
+  words take the difference, as in a justified newspaper column. One word in ten has more than a whole column to spare. Beside a quote
+  mark, a bracket or a slash, and at the start of a line in front of a colon or comma, this room looks like a blank that somebody typed.
+* A few short words get so little room that their letters are narrower: in the middle of a line 0.76 times as wide as in print in আজ, 0.86
+  times in আর and আলো. A tight word may also hang over about a quarter column into the blank on each side. The cursor on such a blank is
+  a little narrower.
 * The columns of a joint letter share its drawing: in ন্ত the cursor marks the left or the right half.
 * The last word of a line moves to the cursor while you type behind it, and back to its place when the cursor leaves.
 * Bold and italic are made from the regular weight.
+* A word of more than 24 columns is spaced in two or more pieces, whose letters can differ a little in width. After some 60 columns its top
+  line can break; in হাহাহা… it holds for 84.
 * A word that the edge of the window cuts in two is drawn as two words.
 * The font knows about 900 joint letters: all those in 120,000 words, and more. One that is missing is drawn with a visible hasanta, and so
   are পঙ্ক্তি and উদ্গ্রীব, because Noto Sans Bengali draws them that way.
@@ -108,7 +114,7 @@ machines:
 * `unchanged`: other scripts, emoji, lines and colours look exactly as with Ubuntu's own library, pixel by pixel
 * `redraw`: after each of thousands of small random changes the window looks as if everything had been drawn anew; links, underlines,
   lists, tables and scrolling
-* `fuzz`: random text and control sequences do not stop it
+* `fuzz`: random text and control sequences do not stop it, apart from a fault in the scroll buffer that Ubuntu's own library has too
 * `desktop`: real terminals on a Wayland desktop, with text typed into Vim and Neovim
 * `nvim_test.py`, `programs`: random edits in Neovim, zsh, Vim and nano, searches in the history of zsh, and lists of Bangla file names; the
   screen has to show what the program holds
