@@ -78,8 +78,9 @@ put `export LC_BANGLA_TERMINAL=1` into `~/.zshrc` on the Mac, ssh takes it along
 * The columns of a joint letter share its drawing: in ন্ত the cursor marks the left or the right half.
 * The last word of a line moves to the cursor while you type behind it, and back to its place when the cursor leaves.
 * Bold and italic are made from the regular weight.
-* A word of more than 24 columns is spaced in two or more pieces, whose letters can differ a little in width. After some 60 columns its top
-  line can break; in হাহাহা… it holds for 84.
+* A word of more than 24 columns is spaced in two or more pieces, whose letters can differ a little in width. Its top line stays whole in
+  real words written together (none of 6,000 chains of 20 to 60 columns broke). In a chain of the same syllable it can break:
+  after 84 columns in হাহাহা…, sooner with joint letters (ন্ত্র nine times).
 * A word that the edge of the window cuts in two is drawn as two words.
 * The font knows about 900 joint letters: all those in 120,000 words, and more. One that is missing is drawn with a visible hasanta, and so
   are পঙ্ক্তি and উদ্গ্রীব, because Noto Sans Bengali draws them that way.
