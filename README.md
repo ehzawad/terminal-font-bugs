@@ -145,8 +145,9 @@ whole words; `ubuntu/README.md` on that branch tells the rest.
 * Terminal rounds its column to whole points. The font is made for the exact width of SF Mono, so gaps inside a word can differ by
   about a point at sizes where the rounding is large (12, 14 and 17 points). Menlo, Monaco and Courier New are a little narrower and
   work too, with the least even gaps at 14 points. Below 10 points the top line shows small breaks.
-* Words of more than 24 columns are spaced in two or more pieces, and after some 40 columns the top line can break: in হাহাহা… from the
-  22nd হা on.
+* Words of more than 24 columns are spaced in two or more pieces. In very long words the top line can break: rarely in real words
+  written together (7 of 6,000 chains of 20 to 60 columns), in হাহাহা… from the 22nd হা on, and sooner in a chain of one wide joint
+  letter (স্ত্রী five times).
 * ো and ৌ stored as two separate signs (ে + া) leave one empty column behind them. Every common keyboard types them as one, but macOS
   apps store the names of files that way. `ls | iconv -f UTF-8-MAC -t UTF-8` joins them again.
 * The wrong order া + ে, which old web text is full of, is drawn like ো, as Chrome and Firefox do. macOS's own apps show a dotted circle.
