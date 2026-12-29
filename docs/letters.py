@@ -2,11 +2,11 @@
 """Write letters.js: the letters of index.html and their places, before the fix and after it.
 
     git show origin/ubuntu:font/BanglaTerminal-Regular.ttf > ubuntu.ttf
-    docs/page/letters.py ubuntu.ttf
+    docs/letters.py ubuntu.ttf
 
 Run it again when one of the two fonts has changed. Like font/build.py it needs macOS, HarfBuzz (brew install harfbuzz) and the
 variable Noto Sans Bengali font in ~/Library/Fonts. All numbers are thousandths of the text size in macOS Terminal."""
-import sys,os,json,subprocess,tempfile,unicodedata; HERE=os.path.dirname(os.path.abspath(__file__)); FONTS=os.path.join(HERE,'../../font'); sys.path.insert(0,FONTS)
+import sys,os,json,subprocess,tempfile,unicodedata; HERE=os.path.dirname(os.path.abspath(__file__)); FONTS=os.path.join(HERE,'../font'); sys.path.insert(0,FONTS)
 import ctypes as CT; from hbdraw import Font,hb,P as PTR,U
 if len(sys.argv)!=2: sys.exit(__doc__)
 NOTO=os.path.expanduser('~/Library/Fonts/NotoSansBengali[wdth,wght].ttf'); MAC=FONTS+'/BanglaTerminal-Light.ttf'; UB=sys.argv[1]
