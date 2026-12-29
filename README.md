@@ -2,6 +2,8 @@
 
 ![before and after](docs/before-after.png)
 
+**[See how it breaks and how it was fixed](https://ehzawad.github.io/terminal-font-bugs/)**, with words that you can switch between before and after.
+
 ## Install
 
 | You use | What to install |
@@ -76,14 +78,20 @@ Keep the folder `terminal-font-bugs`. In this folder, type:
 
 ## What was wrong
 
-[`docs/page/index.html`](https://github.com/ehzawad/terminal-font-bugs/blob/main/docs/page/index.html) shows the problem, the cause and
-both fixes step by step, with words that you can switch between before and after. GitHub displays only the source of such a page, so
-clone branch `main` and open the file in a browser. Here is the short version.
+The page [ehzawad.github.io/terminal-font-bugs](https://ehzawad.github.io/terminal-font-bugs/) shows the problem, the cause and both
+fixes step by step. Here is the short version.
 
 A terminal is a grid. Every character gets a fixed number of columns, and programs rely on that to know where the cursor is.
-Bangla does not work that way: `কে` is stored as ক + ে but drawn with ে first, `স্ত্রী` is six characters drawn as one shape,
-and letters have very different widths. Apps with free layout (Safari, Notes, an Apple Watch) ask the font how wide each shape is
-and put the next one right behind it. A terminal cannot, so two things break:
+That suits English: one letter, one column, and it never moves or changes its shape. Arabic letters do change their shape, but
+each keeps a column and its place in the row, so most of it survives (in the picture only the first letter of the row is lost).
+Bangla and Hindi do not work that way: `কে` is stored as ক + ে but drawn with ে first, `স্ত্রী` is six characters drawn as one
+shape, and letters have very different widths.
+
+![the same text in the same fonts, on the grid and without it](docs/grid-or-font.png)
+
+So it is not the font that is wrong: the same text in the same fonts is right as soon as the grid is gone. Apps with free layout
+(Safari, Notes, an Apple Watch) ask the font how wide each shape is and put the next one right behind it. A terminal cannot, so
+two things break:
 
 1. **Drawing.** macOS Terminal lets the system shape the text, then forces the pieces back onto the grid by counting the
    characters behind each piece. When a vowel is drawn before its consonant, that count runs backwards: some letters are
@@ -93,18 +101,18 @@ and put the next one right behind it. A terminal cannot, so two things break:
 
 ## The fix
 
-* **A font that lays out whole words** (`font/`). It adds up how many columns a word gets and how wide its letters really are,
-  picks one letter width for the whole word, shares the room that is left evenly between the letters, and draws the top line
-  (মাত্রা) through without a break. Every column still belongs to the character the terminal expects there, so the cursor,
-  selections, colours and underlines stay where they should. All of this happens inside the font, in Apple's `morx` state
-  machines; Terminal itself is not changed. The letters come from Noto Sans Bengali. Your own font stays in use for everything
-  that is not Bangla.
+* **A font that lays out whole words** (`font/`). Terminal's own drawing cannot be changed, so the font does the arithmetic of the
+  grid in advance. It adds up how many columns a word gets and how wide its letters really are, sets them as close to their width
+  in print as it can, spaces them evenly, and draws the top line (মাত্রা) through without a break. Every column still belongs to
+  the character the terminal expects there, so the cursor, selections, colours and underlines stay where they should. All of this
+  happens inside the font, in Apple's `morx` state machines. The letters come from Noto Sans Bengali. Your own font stays in use
+  for everything that is not Bangla.
 * **A shell that counts the same way** (branch `macos`). A private copy of zsh with ten signs (ং ঃ া ি ী ে ৈ ো ৌ ৗ) and the two
   joiners corrected.
 
 | branch | what it holds |
 |---|---|
-| `main` | the font, its generator, tests, and the page that explains it all (`docs/page`) |
+| `main` | the font, its generator, tests, and the [page](https://ehzawad.github.io/terminal-font-bugs/) that explains it all (`docs`) |
 | `macos` | installer for macOS Terminal.app: `mac/install`, undo with `mac/uninstall` |
 | `ubuntu` | installer for Ubuntu's terminals and Neovim: `ubuntu/install`, undo with `ubuntu/uninstall` |
 
@@ -113,17 +121,23 @@ whole words; `ubuntu/README.md` on that branch tells the rest.
 
 ## What a font cannot change
 
-* A word is never narrower than its columns. যান্ত্রিক gets seven columns and needs about four, so there is more room around it
-  than in print. The font puts that room in front of the word, so that a comma or question mark stands close behind it (it cannot
-  see them: they come from your other font). The price: a word full of joint letters, such as রাষ্ট্র, begins a line about two
-  columns further to the right, and stands as far from an opening quote or bracket. The few words with even more room, such as
-  স্বরাষ্ট্রমন্ত্রী, keep part of it behind them, and a few long words stand up to half a column away from a comma.
+* Words do not fit their columns: যান্ত্রিক gets seven and needs about four, আজ gets two and needs three. The font keeps the
+  letters nearly the same size everywhere (in ordinary text 98 of 100 are 1.02 to 1.16 times as wide as in print) and lets the
+  space between words vary instead, as a justified newspaper column does.
+* Most of the room that a word does not need stands in front of it, so that a comma or question mark stands close behind it (the
+  font cannot see them: they come from your other font). The price: a word full of joint letters, such as রাষ্ট্র, begins a line
+  a good two columns further to the right, and stands as far from an opening quote or bracket. The few words with even more room,
+  such as স্বরাষ্ট্রমন্ত্রী and স্বাস্থ্যকেন্দ্রে, keep part of it behind them.
+* A few short words get so little room that their letters are narrower all the same: 0.7 times as wide as in print in আজ and আলু,
+  0.86 times in আর and আলো. Such words also reach up to a third of a column into the space in front of them. The font cannot see
+  what stands there, so they run into a hyphen, an opening quote mark or an = right in front of them (জল-ফল).
 * A suffix stands right behind its number (৪র্থ, ১০টি), so its room goes behind it: a comma or full stop there is half a column to
   almost a whole one away.
-* A letter does not always stand in the column it is counted in. In ordinary text it is 0.4 columns away on average and about two
-  and a half at most, so a highlight or the cursor box inside a word may sit a little next to its letter.
-* Programs that swap text and background colour for part of a word can hide what stands outside the coloured box. `mac/install`
-  takes care of vim. For search hits in `less`, use `export LESS='--use-color -DSy'`.
+* A letter does not always stand in the column it is counted in. In ordinary text it is a third of a column away on average and in
+  99 of 100 cases less than one and a half, so a highlight or the cursor box inside a word may sit a little next to its letter.
+* Programs that swap text and background colour can hide what stands outside the coloured box: letters at the edge of a highlight
+  inside a word, or the left edge of a word that reaches into the space in front of it. `mac/install` takes care of vim. For search
+  hits in `less`, use `export LESS='--use-color -DSy'`.
 * A highlight that begins or ends between a letter and a vowel sign with a column of its own (কি, কো, কা) takes the whole syllable
   along with the part behind it.
 * If the last syllable of a row is a single letter with a sign that has no column of its own (শু, শিশু, দিক্), a highlight or
@@ -138,20 +152,33 @@ whole words; `ubuntu/README.md` on that branch tells the rest.
 * The font knows a fixed list of about 900 joint letters: all those in 120,000 words of macOS's own word list, and more. One that is
   missing is drawn with a visible hasanta.
 
-This font, `BanglaTerminal-Light.ttf`, is made for macOS Terminal.app. Other terminals place letters by other rules.
+## Other terminals
+
+Every terminal places letters with code of its own, so there is no fix that works in all of them. `BanglaTerminal-Light.ttf` does
+the arithmetic of macOS Terminal.app; elsewhere it would only be wrong in a different way.
+
+* **iTerm2** has a switch for this, which is off at first (tested with 3.7.11): Settings > General > Experimental > "Draw
+  Devanagari and similar scripts at their natural width". Bangla then looks as in print, without this font. Letters right in front
+  of a question mark or a closing bracket can still be a little off.
+* **Ubuntu's terminals** are open source, so there the terminal itself is fixed: see branch `ubuntu`.
 
 ## Rebuilding the font
 
 `font/build.py OUT.ttf` needs macOS, Python 3, HarfBuzz (`brew install harfbuzz`) and the variable Noto Sans Bengali font in
-`~/Library/Fonts`. It takes about a minute and 800 MB of memory. `--cell` is the column width of your terminal font in
-thousandths of its size (SF Mono: 618). The options `--widest`, `--gapmax` and `--inner` set how far letters may be widened and
-how much room goes between them. `font/need.py` measures how far letters have to move in a list of words; the tables in `build.py`
-that limit this come from it. `--after` and `--front` say how much unused room may stay behind a word and how much may go in front.
-`--vte` makes the font for the changed terminal library on branch `ubuntu`, which places the words itself.
+`~/Library/Fonts`. It takes less than a minute and 800 MB of memory. `--cell` is the column width of your terminal font in
+thousandths of its size (SF Mono: 618). `--aim` is the letter width that every word tries to get, `--gapmax` and `--inner` set how
+much room goes between letters, `--after` and `--front` how much may stay behind a word and in front of it, and `--hang` how far a
+tight word may reach into the space in front of it. `font/need.py` measures how far letters have to move in a list of words; the
+tables in `build.py` that limit this come from it. `--vte` makes the font for the changed terminal library on branch `ubuntu`,
+which places the words itself.
+
+Every build for the Mac carries eight digits of its own in its PostScript name (`BanglaTerminal-Light-f3b9a434`). A program that
+runs keeps a font it has loaded and never looks for a newer one of the same name; with a new name `mac/install` can bring it into
+an open Terminal.
 
 ## Tests
 
-`tests/run` compiles five small Swift tools, builds the font under a test name and runs everything, in about seven minutes. The parts:
+`tests/run` compiles five small Swift tools, builds the font under a test name and runs everything, in a minute or two. The parts:
 
 * `tests/check.py` lays text out by Terminal's own rules and checks that every letter is the one Noto Sans Bengali draws, that
   nothing leaves the grid, that highlights cover the right columns, and that every word has one letter width, even gaps, an
@@ -163,7 +190,7 @@ that limit this come from it. `--after` and `--front` say how much unused room m
 * `tests/fuzz.py` checks words that are half typed, cut off, recoloured, repeated, random or next to digits; `tests/ink.py` looks for
   letters that touch where print keeps them apart; `tests/minimize.py` shortens a failing string; `tests/trace.py` shows what became
   of a word.
-* `tests/sheet.swift` draws text as normal apps do and as Terminal does, one above the other; `tests/picture.swift` draws the
+* `tests/sheet.swift` draws text as normal apps do and as Terminal does, one above the other; `tests/picture.swift` draws the first
   picture on this page.
 * `tests/words.swift` reads Bangla text from the language files that come with macOS, as test text; `tests/words.txt` holds single
   words from there.
@@ -173,6 +200,7 @@ that limit this come from it. `--after` and `--front` say how much unused room m
 
 ## Licence
 
-The code is under the MIT licence (`LICENSE`). Fonts are not: the ones in `font/`, and any that `font/build.py` makes, are derived from
-Noto Sans Bengali and stay under the SIL Open Font License (`font/OFL.txt`), as that licence demands. The terminal library VTE
-in `ubuntu/lib/` and the changes to VTE and bash stay under the licences of those projects; `ubuntu/README.md` lists them.
+The code is under the MIT licence (`LICENSE`). Fonts are not: the ones in `font/`, any that `font/build.py` makes, and
+the letter shapes in `docs/letters.js` are derived from Noto Sans Bengali and stay under the SIL Open Font License
+(`font/OFL.txt`), as that licence demands. On branch `ubuntu`, the
+terminal library VTE and the changes to VTE and bash stay under the licences of those projects; `ubuntu/README.md` there lists them.

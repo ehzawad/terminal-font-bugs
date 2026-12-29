@@ -1,5 +1,5 @@
 """A small, dependency-free TrueType compiler: quadratic outlines + cmap + layout tables."""
-import struct
+import hashlib,struct
 from collections import defaultdict
 def _pad(b): return b+b'\0'*(-len(b)%4)
 def _sum(b):
@@ -157,7 +157,7 @@ def gpos(adv,follow=(),features=('dist','kern'),scripts=('DFLT',)):
     sl=struct.pack('>H',len(scripts))+b''.join(struct.pack('>4sH',x.encode(),2+6*len(scripts)) for x in sorted(scripts))+sc
     return struct.pack('>HHHHH',1,0,10,10+len(sl),10+len(sl)+len(fl))+sl+fl+ll
 def build(path,glyphs,cmap_,ligs,names,asc,desc,weight=400,bold=False,upem=1000,avg=600,scripts=('DFLT',),features=('ccmp',),revision=1.0,ulines=(-100,50),heights=(500,700),tables=None):
-    """glyphs: [(advance, compile_glyph(contours))], glyph 0 = .notdef"""
+    """glyphs: [(advance, compile_glyph(contours))], glyph 0 = .notdef. '{id}' in a name becomes eight digits that stand for the contents of the font"""
     loca=[0];gl=[];mp=mc=cp=cc=ce=0;hm=b'';X0=Y0=99999;X1=Y1=-99999;aw=0;off=0;rsb=32767
     for adv,k in glyphs:
         b,bb,np,nc=k[:4]; gl.append(b);off+=len(b);loca.append(off);hm+=struct.pack('>Hh',round(adv),bb[0]);aw=max(aw,round(adv));
@@ -172,8 +172,9 @@ def build(path,glyphs,cmap_,ligs,names,asc,desc,weight=400,bold=False,upem=1000,
     cps=sorted(cmap_)
     T['OS/2']=struct.pack('>HhHHHhhhhhhhhhhh10sIIII4sHHHhhhHHIIhhHHH',4,avg,weight,5,0,upem*13//20,upem*3//5,0,upem//13,upem*13//20,upem*3//5,0,upem*7//20,50,250,0,bytes([2,0,5,3,0,0,0,0,0,0]),1<<16,0,0,0,b'BNGT',(0x20 if bold else 0x40)|0x80,min(cps),min(0xffff,max(cps)),asc,desc,0,asc,-desc,1,0,*heights,0,32,max(len(q) for st in ligs for q in st) if ligs else 1)
     T['hmtx']=hm; T['cmap']=cmap(cmap_); T['loca']=b''.join(struct.pack('>I',o) for o in loca); T['glyf']=b''.join(gl)
-    T['name']=name(names); T['post']=struct.pack('>IIhhIIIII',0x30000,0,ulines[0],ulines[1],0,0,0,0,0); T['GSUB']=gsub(ligs,scripts,features) if ligs else None
-    T.update(tables or {}); T={k:v for k,v in T.items() if v is not None}; t=sorted(T); e=0
+    T['post']=struct.pack('>IIhhIIIII',0x30000,0,ulines[0],ulines[1],0,0,0,0,0); T['GSUB']=gsub(ligs,scripts,features) if ligs else None
+    T.update(tables or {}); T={k:v for k,v in T.items() if v is not None}; ident=hashlib.sha256(b''.join(T[k] for k in sorted(T))).hexdigest()[:8]
+    T['name']=name({k:v.replace('{id}',ident) for k,v in names.items()}); t=sorted(T); e=0
     while 2**(e+1)<=len(t):e+=1
     h=struct.pack('>IHHHH',0x10000,len(t),16*2**e,e,16*len(t)-16*2**e); o=12+16*len(t);body=b''
     for k in t: h+=struct.pack('>4sIII',k.encode(),_sum(T[k]),o+len(body),len(T[k])); body+=_pad(T[k])
