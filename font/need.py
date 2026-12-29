@@ -23,7 +23,8 @@ def shape_of(t,x):
     return tuple(o),c
 def places(sy,digit=False,offer=0):
     """yields (kind, characters, width level, wanted place against the syllable's own column, gap, line across the gap, place it gets), and ('run', steps, place) where the line of a syllable has to run on behind its last letter"""
-    q=[(t,x)+shape_of(t,x) for t,x in sy]; cols=sum(c for *_,c in q); w12=sum(round(natural(p[0])/CELL*12) for _,_,ls,_ in q for p,_ in ls); hang=HANG if digit else 0; k,took=fit(cols,w12+hang//2,HANG+6*offer); took=2*math.ceil(took/2) if offer else 0
+    q=[(t,x)+shape_of(t,x) for t,x in sy]; cols=sum(c for *_,c in q); w12=sum(round(natural(p[0])/CELL*12) for _,_,ls,_ in q for p,_ in ls); hang=HANG if digit else 0; k,_=fit(cols,w12+hang//2,HANG+6*offer); took=0
+    if offer: one,two=(fit(cols,w12,6*n)[1] for n in(1,2)); pairs=lambda x:min(3,max(0,math.ceil(x/2))); n=max(pairs(one),pairs(two-6)); took=2*n+(2*pairs(two-2*n) if offer>1 else 0)      # as pass 3 does, which has to decide about the first offer before it sees a second one
     room=24*cols-hang+took-sum(steps(p[0],k) for _,_,ls,_ in q for p,_ in ls); raw=decide(room,sum(s for _,_,ls,_ in q for _,s in ls)); d=udec(k,raw); g0=DEC[d][0]; pen=0 if digit else DEC[raw][1]; col=0; on=False; first=True; last=None
     for t,x,ls,c in q:
         if t=='S': yield 'jump',x,k,pen-24*col,0,False,pen-24*col
@@ -31,7 +32,7 @@ def places(sy,digit=False,offer=0):
             left,right=touch(*p); gap=0
             if last and on and left and run_on(last[0],LAP if t=='S' else over(k,d)): yield 'run',run_on(last[0],LAP if t=='S' else over(k,d)),k,last[1],0,True,0
             last=None
-            if not first and s: gap=g0 if s==2 else inner(g0); gap=gap if on and left else min(gap,NCAP); pen+=gap
+            if not first and s: gap=g0 if s==2 else inner(g0); pen+=gap
             first=False
             if t=='U': o=pen-24*col; at=stand(x,k,o,on and left); yield 'U',x,k,o,gap,on and left,at; pen=24*col+min(o,at)
             pen+=steps(p[0],k); on=right
@@ -61,7 +62,7 @@ if __name__=='__main__':
                     per[k].append(o); miss=max(miss,abs(o-at),key=abs); step[k]+=o-at==1
                 out[min(miss,3)]+=1
             print('%s%s: %d. A letter one step to the left of its place: %d words, two or more steps (out of reach): %d; syllables stand %d ... %d steps from their column'%(name,how,n,out[1],out[2]+out[3],min(jumps),max(jumps))); far=[min(far[0],min(jumps)),max(far[1],max(jumps))]
-            print('  the line runs on: '+'; '.join('%d steps %d x, ends at %d ... %d, outside RUNS %d'%(x,len(v),min(v),max(v),sum(not(x in RUNS and RUNS[x][0]<=e<=RUNS[x][1]) for e in v)) for x,v in sorted(runs.items())))
+            if runs: print('  the line runs on: '+'; '.join('%d steps %d x, ends at %d ... %d, outside RUNS %d'%(x,len(v),min(v),max(v),sum(not(x in RUNS and RUNS[x][0]<=e<=RUNS[x][1]) for e in v)) for x,v in sorted(runs.items())))
             for x,v in runs.items(): ends[x]=[min(ends[x][0],*v),max(ends[x][1],*v)]
             for k in sorted(per):
                 v=sorted(per[k]); m=len(v); everything[k]=[min(everything[k][0],v[0]),max(everything[k][1],v[-1])]
