@@ -15,11 +15,12 @@ WORDS='ভালোবাসি বাংলাদেশ বিজ্ঞান �
 light,regular=Font(NOTO,wght=300,wdth=100),Font(NOTO,wght=400,wdth=100); macf,ubf=Font(MAC),Font(UB)
 def w(u): return 0 if unicodedata.category(u)=='Mn' else 1
 SHAPES={}; ORDER=[]
+def outline(font,gid): return [c for c in font.glyph(gid) if len({(s[-2],s[-1]) for s in c})>1]      # without the single points that BanglaTerminal-Regular has beside its letters: they tell the drawing library how much room to keep, and nobody sees them
 def shape_id(font,gid,scale=1.0,tag=''):
     k=(tag,gid)
     if k not in SHAPES:
         d=''
-        for c in font.glyph(gid):
+        for c in outline(font,gid):
             for s in c: d+=s[0]+' '.join(('%d'%round(v*scale*(1 if i%2==0 else -1))) for i,v in enumerate(s[1:]))
             d+='Z'
         SHAPES[k]=(len(ORDER),d); ORDER.append(d)
@@ -40,13 +41,7 @@ def terminal(p,t):
     for a in adv: pos.append(x); x+=a
     return pos,cells
 def ink(font,gid):
-    xs=[v for c in font.glyph(gid) for s in c for v in s[1::2]]; return (min(xs),max(xs)) if xs else None
-def full(s):
-    x=0.0; r=[]
-    for gid,cl,xa,ya,xo,yo in s:
-        if ink(ubf,gid): r.append((gid,x+xo,yo,cl))
-        x+=xa
-    return r
+    xs=[v for c in outline(font,gid) for s in c for v in s[1::2]]; return (min(xs),max(xs)) if xs else None
 def units(t):
     """a letter with the vowel signs behind it, as VTE draws it: [(first column, columns, text)]"""
     out=[]; col=0
@@ -101,23 +96,18 @@ def figure(t):
             x+=xa
         ub.append([col,m,s,round(x*k),g])
     out['ubefore']=ub
-    # the changed terminal: every word with the font of the repository, right behind the start of its columns
-    g=[]; x=0.0; col=0
-    for word in t.split(' '):
-        m=sum(map(w,word)); s=ubf.shape(word); x=0.0; items=[]
-        for gid,_,xa,ya,xo,yo in s:
-            if ink(ubf,gid): items.append((gid,x+xo,yo))
+    # the changed terminal draws every word with the font of the repository and moves it by its ink, as Terminal::bangla_word and Word::align do (branch ubuntu, ubuntu/vte). typing: how much further to the right the word stands while the cursor is right behind it
+    g=[]; col=0; words=t.split(' ')
+    for i,word in enumerate(words):
+        m=sum(map(w,word)); outer=i in(0,len(words)-1); x=0.0; items=[]
+        for gid,cl,xa,_,xo,yo in ubf.shape(word+'\ue000'*(1 if outer else 2)):      # U+E000: a quarter column of the blank beside the word that it may use. The first and the last word stand on the left, so they have one such blank
+            if ink(ubf,gid): items.append((gid,x+xo,yo,cl))
             x+=xa
-        left=min(i[1]+ink(ubf,i[0])[0] for i in items); right=max(i[1]+ink(ubf,i[0])[1] for i in items); total=x
-        syl=[]; at=0; starts=[]
-        for ch in word:                                    # a syllable goes on with a sign, and with a letter behind a hasanta
-            if at==0 or not(unicodedata.category(ch) in('Mn','Mc') or word[at-1]=='\u09cd'): starts.append(len(word[:at].encode()))
-            at+=1
-        for i,b0 in enumerate(starts):
-            b1=starts[i+1] if i+1<len(starts) else 1<<30; v=[(q[4]+z,gid) for gid,z,_,cl in full(s) for q in [[0,0,0,0,0]] if b0<=cl<b1]
-            xs=[e for z,gid in v for e in(z+ink(ubf,gid)[0],z+ink(ubf,gid)[1])]; syl.append((min(xs),max(xs)))
-        edges=[round(syl[0][0])]+[round((p_[1]+n_[0])/2) for p_,n_ in zip(syl,syl[1:])]+[round(syl[-1][1])]
-        g.append({'edges':edges,'col':col,'m':m,'width':round(total),'ink':[round(left),round(right)],'g':[[shape_id(ubf,i[0],1,'U'),round(i[1]),-round(i[2])] for i in items]}); col+=m+1
+        left=min(q[1]+ink(ubf,q[0])[0] for q in items); right=max(q[1]+ink(ubf,q[0])[1] for q in items); margin=min(max((C*m-right+left)/2,0),C/12); dx=margin-left if outer else (C*m-right-left)/2
+        starts=[len(word[:at].encode()) for at,ch in enumerate(word) if at==0 or not(unicodedata.category(ch) in('Mn','Mc') or word[at-1]=='\u09cd')]      # a syllable goes on with a sign, and with a letter behind a hasanta
+        syl=[[v for q in items if a<=q[3]<b for v in(q[1]+dx+ink(ubf,q[0])[0],q[1]+dx+ink(ubf,q[0])[1])] for a,b in zip(starts,starts[1:]+[1<<30])]
+        edges=[round(min(syl[0]))]+[round((max(p_)+min(n_))/2) for p_,n_ in zip(syl,syl[1:])]+[round(max(syl[-1]))]
+        g.append({'edges':edges,'col':col,'typing':round(C*m-margin-right-dx),'g':[[shape_id(ubf,q[0],1,'U'),round(q[1]+dx),-round(q[2])] for q in items]}); col+=m+1
     out['ubuntu']=g; out['typed']=typed(t)
     b=[box(macf,[(q[1],p,0)]) for q,p in zip(a,pos) if q[0] and ink(macf,q[1])]; out['macink']=[round(min(v[0] for v in b)),round(max(v[1] for v in b))]
     out['mac']=[m+[1] if filler(ORDER[m[0]]) else m for m in out['mac']]; assert sum(len(m)==3 for m in out['mac'])==len(set(pair)),(t,pair); out['pair']=pair
